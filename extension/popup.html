@@ -114,6 +114,22 @@
   button.mini.restore { background: #FEE2E2; color: #B91C1C; }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .saved { color: #059669; font-size: 12px; font-weight: 600; display: none; }
+  .footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+  .support-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FFFBEB;
+    color: var(--navy);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .support-link:hover { background: #FEF3C7; border-color: #FCD34D; }
 </style>
 </head>
 <body>
@@ -195,7 +211,10 @@
     </div>
   </div>
 
-  <p class="hint" style="margin-top:8px">모든 설정은 브라우저 내 저장소에만 보관되며 외부 서버로 전송되지 않습니다.</p>
+  <div class="footer">
+    <a class="support-link" href="https://buymeacoffee.com/chukyoyounx" target="_blank" rel="noopener noreferrer">☕ 개발자 커피 사주기 (자발적 후원)</a>
+    <p class="hint" style="margin:0">모든 설정은 브라우저 내 저장소에만 보관되며 외부 서버로 전송되지 않습니다.</p>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

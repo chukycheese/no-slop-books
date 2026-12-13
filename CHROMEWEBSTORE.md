@@ -33,6 +33,10 @@ NoSlopBooks — AI 도서·출판사 숨기기
 개인정보 및 권한 안내
 NoSlopBooks는 사용자의 검색 기록이나 개인정보를 외부 서버로 전송하거나 수집하지 않습니다. 모든 차단 목록과 설정은 사용자의 브라우저에만 저장되며, 동기화를 켠 경우 Google 계정의 Chrome 동기화 저장소를 통해서만 기기 간에 공유됩니다.
 
+개발자 후원 (선택)
+NoSlopBooks의 모든 기능은 무료로 제공됩니다. 사용이 유용하셨다면 아래 페이지에서 자발적으로 개발자에게 커피 한 잔을 후원하실 수 있습니다.
+https://buymeacoffee.com/chukyoyounx
+
 ---
 
 ### English (`en`)
@@ -63,6 +67,10 @@ How to Use
 
 Privacy
 NoSlopBooks runs completely in your browser. It has no external backend, runs no analytics, and never transmits your browsing history or reading preferences to the developer or third parties.
+
+Support (Optional)
+All features of NoSlopBooks are free. If you find it useful, you can optionally support maintenance via Buy Me a Coffee:
+https://buymeacoffee.com/chukyoyounx
 
 ---
 
@@ -132,7 +140,7 @@ Korean (ko) — with English (`en`) localization included.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 1.0.0 | 2026-12-13 | Initial Chrome Web Store release: renamed to NoSlopBooks, Draft 1 icon set, 5-bookstore adapters (Millie, Kyobo, Ridi, Aladin, YES24), fast-path publisher blocking, removed `tabs` permission, verified default publisher list with per-item override. | Draft |
+| 1.0.0 | 2026-12-13 | Initial Chrome Web Store release: renamed to NoSlopBooks, Draft 1 icon set, 5-bookstore adapters (Millie, Kyobo, Ridi, Aladin, YES24), fast-path publisher blocking, removed `tabs` permission, verified default publisher list with per-item override, optional Buy Me a Coffee footer link. | Draft |
 
 ## Submission Checklist & Review Prep
 
