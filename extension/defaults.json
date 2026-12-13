@@ -1,0 +1,8 @@
+{
+  "_note": "Verified default blocked publishers shipped with NoSlopBooks (see data/README.md and data/publisher-audit.json). Users can override individual entries in the popup.",
+  "updatedAt": "2026-12-13",
+  "publishers": [
+    "루미너리북스",
+    "스마트북"
+  ]
+}

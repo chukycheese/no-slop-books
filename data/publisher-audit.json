@@ -1,0 +1,267 @@
+{
+  "collectedAt": "2026-12-13",
+  "source": "Kyobo eBook search & product detail pages (ebook-product.kyobobook.co.kr)",
+  "inclusionCriteria": {
+    "excludeSharedPodPlatforms": true,
+    "minSampledBooks": 3,
+    "minAiDisclosureRatio": 0.8,
+    "officialMarkers": [
+      "AI(생성형) 활용 제작 도서",
+      "AI 활용 제작 도서",
+      "본 도서는 생성형 인공지능(AI) 기술을 활용하여 제작",
+      "AI 활용 여부 (Yes / 예 / 활용함)"
+    ]
+  },
+  "excludedPodPlatforms": [
+    "퍼플",
+    "e퍼플",
+    "교보문고",
+    "BOOKK",
+    "BOOKK(부크크)",
+    "부크크",
+    "유페이퍼",
+    "북랩",
+    "좋은땅",
+    "바른북스",
+    "지식과감성",
+    "지식과감성#",
+    "페스트북",
+    "메이킹북스",
+    "이페이지",
+    "크라운출판사"
+  ],
+  "included": [
+    "루미너리북스",
+    "스마트북"
+  ],
+  "candidates": [
+    {
+      "publisher": "루미너리북스",
+      "sampledCount": 6,
+      "aiDisclosedCount": 6,
+      "ratio": 1.0,
+      "included": true,
+      "reason": "Meets >=3 samples and >=80% official AI disclosure threshold (6/6, 100%).",
+      "samples": [
+        {
+          "title": "[eBook] 스탠리 드러켄밀러가 알려주는 주식 투자를 위한 25가지 원칙",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000009859206",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 영웅여정 17단계의 완전한 해부",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013256511",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 청소년을 위한 교양 생명과학: 세포 호흡",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000011827118",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 철학적 사유와 인식 메를로 퐁티의 지각 현상학과 신체철학",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000010990525",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 도덕의 계보",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000009122043",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 청소년을 위한 교양 화학: 정량 분석",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000011754854",
+          "aiDisclosed": true
+        }
+      ]
+    },
+    {
+      "publisher": "스마트북",
+      "sampledCount": 10,
+      "aiDisclosedCount": 9,
+      "ratio": 0.9,
+      "included": true,
+      "reason": "Meets >=3 samples and >=80% official AI disclosure threshold (9/10, 90%). Exact match only to avoid colliding with 스마트북스.",
+      "samples": [
+        {
+          "title": "[eBook] 맥스 테그마크 『라이프 3.0』: AI 이후, 인간의 시나리오",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012311046",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 파인먼이 물리를 말하는 법",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012558405",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 요재지이. 2",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000003239338",
+          "aiDisclosed": false
+        },
+        {
+          "title": "[eBook] 한스 로슬링 외 『팩트풀니스』: 세상을 바로 보는 힘",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012311051",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 도넬라 메도즈 『생각하는 시스템』: 복잡한 세상을 읽는 방법",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012286789",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 김용 협객행, 석파천과 태현경의 이름 미궁",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013309637",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 발터 벤야민의 기술복제시대의 예술작품",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013249576",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 대바늘 뜨개 입문",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012721615",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 고전어 시간",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012331660",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 단타 보조지표 꿀조합 이동평균선+스토캐스틱+볼린저 밴드",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012331645",
+          "aiDisclosed": true
+        }
+      ]
+    },
+    {
+      "publisher": "작가와",
+      "sampledCount": 6,
+      "aiDisclosedCount": 3,
+      "ratio": 0.5,
+      "included": false,
+      "reason": "Mixed catalog (3/6, 50%); below 80% threshold.",
+      "samples": [
+        {
+          "title": "[eBook] 이렇게 했더니 학원 없이 일등급",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013671227",
+          "aiDisclosed": false
+        },
+        {
+          "title": "[eBook] Easy Stock 베일을 벗긴다 5원소 매매 전략",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000011093928",
+          "aiDisclosed": false
+        },
+        {
+          "title": "[eBook] 언제까지 스마트폰만 뺏으실래요",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013897807",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 바이브 코딩으로 만드는 LLM·AI 에이전트 보안 자동화",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013745552",
+          "aiDisclosed": true
+        },
+        {
+          "title": "[eBook] 백야",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000011685078",
+          "aiDisclosed": false
+        },
+        {
+          "title": "[eBook] 종교 미술 아는 척하기",
+          "url": "https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000012848659",
+          "aiDisclosed": true
+        }
+      ]
+    },
+    {
+      "publisher": "스타크북스",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "상상스퀘어",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "이레미디어",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "노티스",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "도서출판 쉼",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "지니의서재",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "스터짐",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "지상사",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "마이블",
+      "sampledCount": 6,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "0/6 official AI disclosures."
+    },
+    {
+      "publisher": "시프트",
+      "sampledCount": 2,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "Below minimum sample size (2) and 0/2 disclosures."
+    },
+    {
+      "publisher": "책바세",
+      "sampledCount": 1,
+      "aiDisclosedCount": 0,
+      "ratio": 0.0,
+      "included": false,
+      "reason": "Below minimum sample size (1) and 0/1 disclosures."
+    }
+  ]
+}

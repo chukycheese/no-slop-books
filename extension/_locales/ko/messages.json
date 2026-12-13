@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "NoSlopBooks — AI 도서·출판사 숨기기",
+    "description": "Extension name in Korean"
+  },
+  "extDesc": {
+    "message": "밀리의서재·교보문고·리디·알라딘·YES24에서 AI 생성 도서와 차단 출판사를 자동으로 숨깁니다.",
+    "description": "Extension short description in Korean (<= 132 chars)"
+  },
+  "actionTitle": {
+    "message": "NoSlopBooks",
+    "description": "Toolbar icon tooltip"
+  }
+}
