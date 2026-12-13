@@ -64,3 +64,7 @@ bash scripts/package-extension.sh
 ```
 
 `dist/no-slop-books-v1.0.0.zip`이 생성됩니다. 스토어 등록 문구·권한 사유·체크리스트는 [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md), 개인정보처리방침은 [PRIVACY.md](PRIVACY.md) 및 [docs/privacy.html](docs/privacy.html)을 참고하세요.
+
+## 후원 (선택)
+
+NoSlopBooks는 무료로 제공되는 오픈 소스 확장 프로그램입니다. 유용하셨다면 [Buy Me a Coffee](https://buymeacoffee.com/chukyoyounx)를 통해 자발적으로 커피 한 잔을 후원해 주실 수 있습니다.
