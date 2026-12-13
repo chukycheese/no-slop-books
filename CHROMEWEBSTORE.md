@@ -122,7 +122,7 @@ Korean (ko) — with English (`en`) localization included.
 ## Privacy Policy
 
 **Privacy Policy URL** [REQUIRED]
-`https://<github-username>.github.io/no-slop-books/privacy.html` (source included at `docs/privacy.html` and `PRIVACY.md`)
+`https://chukycheese.github.io/no-slop-books/privacy.html` (source included at `docs/privacy.html` and `PRIVACY.md`)
 
 ## Distribution
 
@@ -131,10 +131,10 @@ Korean (ko) — with English (`en`) localization included.
 
 ## Developer Info
 
-- **Publisher Name** [REQUIRED]: `[개발자명 입력]`
-- **Contact Email** [REQUIRED]: `[이메일 입력]`
-- **Support URL / Email** [RECOMMENDED]: `https://github.com/<github-username>/no-slop-books/issues`
-- **Homepage URL** [RECOMMENDED]: `https://github.com/<github-username>/no-slop-books`
+- **Publisher Name** [REQUIRED]: `Kyoyoung Chu`
+- **Contact Email** [REQUIRED]: `chu.kyoyoung@gmail.com`
+- **Support URL / Email** [RECOMMENDED]: `https://github.com/chukycheese/no-slop-books/issues`
+- **Homepage URL** [RECOMMENDED]: `https://github.com/chukycheese/no-slop-books`
 
 ## Version History
 
@@ -145,8 +145,8 @@ Korean (ko) — with English (`en`) localization included.
 ## Submission Checklist & Review Prep
 
 1. **Developer Registration**: Pay the one-time $5 Chrome Web Store developer registration fee under your Google account in the Chrome Web Store Developer Dashboard.
-2. **Host Privacy Policy**: Push this repository to GitHub and enable GitHub Pages on `docs/` (or host `docs/privacy.html` on `chukycheese.github.io`) so the Privacy Policy URL returns HTTP 200 before submitting.
-3. **Fill Developer Contact**: Update `[개발자명 입력]` and `[이메일 입력]` in `PRIVACY.md`, `docs/privacy.html`, and the CWS Dashboard Account tab.
+2. **Host Privacy Policy**: Push this repository to GitHub and enable GitHub Pages on `docs/` so `https://chukycheese.github.io/no-slop-books/privacy.html` returns HTTP 200 before submitting.
+3. **Developer Contact**: Confirmed as `Kyoyoung Chu` / `chu.kyoyoung@gmail.com` in `PRIVACY.md`, `docs/privacy.html`, and `CHROMEWEBSTORE.md` (mirror in CWS Dashboard Account tab).
 4. **Build Clean ZIP**: Run `bash scripts/package-extension.sh` to produce `dist/no-slop-books-v1.0.0.zip` (contains only `extension/` contents, no dev files or `CHROMEWEBSTORE.md`).
 5. **Upload & Fill Dashboard**:
    - Upload `dist/no-slop-books-v1.0.0.zip`.
