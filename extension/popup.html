@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>NoSlopBooks</title>
+<style>
+  :root {
+    --navy: #1B2A4A;
+    --coral: #E84C3D;
+    --bg: #F8FAFC;
+    --card: #FFFFFF;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+  }
+  * { box-sizing: border-box; }
+  body {
+    width: 360px;
+    margin: 0;
+    padding: 14px;
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header img { width: 32px; height: 32px; border-radius: 7px; flex-shrink: 0; }
+  .header h1 { font-size: 16px; margin: 0; color: var(--navy); letter-spacing: -0.01em; }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #FEE2E2;
+    color: var(--coral);
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .stores {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 2px 0 0;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 10px;
+  }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  label.title { display: block; font-weight: 600; font-size: 12px; color: var(--navy); margin-top: 10px; }
+  label.title:first-child { margin-top: 0; }
+  textarea, select {
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 8px;
+    font: 12px/1.4 system-ui, sans-serif;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    background: #FFF;
+    color: var(--text);
+  }
+  textarea { min-height: 52px; resize: vertical; }
+  h2 { font-size: 12.5px; margin: 0 0 6px; color: var(--navy); }
+  .counts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    font-size: 12px;
+  }
+  .counts span {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 8px;
+    background: #F1F5F9;
+    border-radius: 6px;
+  }
+  .counts b { color: var(--navy); }
+  .list { margin: 0; padding: 0; list-style: none; font-size: 12px; max-height: 108px; overflow: auto; }
+  .list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid #F1F5F9;
+    word-break: break-all;
+  }
+  .list li:last-child { border-bottom: 0; }
+  .list li.is-disabled span { text-decoration: line-through; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+  .hint { font-size: 11.5px; color: var(--muted); margin: 4px 0 0; }
+  button, .btn-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 11px;
+    border: 0;
+    border-radius: 7px;
+    font: 600 12px/1.2 system-ui, sans-serif;
+    cursor: pointer;
+    background: var(--navy);
+    color: #FFF;
+  }
+  button.secondary, .btn-label.secondary { background: #E2E8F0; color: var(--navy); font-weight: 500; }
+  button.mini { padding: 2px 8px; font-size: 11px; border-radius: 5px; background: #E2E8F0; color: var(--navy); font-weight: 500; }
+  button.mini.restore { background: #FEE2E2; color: #B91C1C; }
+  .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .saved { color: #059669; font-size: 12px; font-weight: 600; display: none; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <img src="icons/icon32.png" alt="NoSlopBooks">
+    <div>
+      <h1>NoSlopBooks <span class="badge">v1.0.0</span></h1>
+      <p class="stores">밀리 · 교보문고 · 리디 · 알라딘 · YES24</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <label style="margin:0;font-weight:600"><input type="checkbox" id="enabled" checked> 필터 사용</label>
+      <label style="margin:0;font-size:12px"><input type="checkbox" id="detailCheck" checked> 상세 페이지 AI 확인</label>
+    </div>
+    <label class="title" for="mode">일치하는 책 처리 방식</label>
+    <select id="mode">
+      <option value="hide">완전히 숨기기</option>
+      <option value="dim">흐리게 표시하기</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="row between" style="margin-bottom:6px">
+      <h2 style="margin:0">현재 페이지에서 숨긴 책</h2>
+      <button id="reset" class="mini" type="button">초기화</button>
+    </div>
+    <div class="counts">
+      <span>AI 생성 표시 <b id="c-ai">0</b></span>
+      <span>출판사 차단 <b id="c-publisher">0</b></span>
+      <span>키워드 / 저자 <b id="c-keyword">0</b></span>
+      <span>직접 숨김 <b id="c-manual">0</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>기본 차단 출판사 <span class="hint">(개별 허용 가능)</span></h2>
+    <ul class="list" id="defaultPublishers"></ul>
+    <p class="empty" id="noDefaults">기본 차단 출판사가 없습니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>직접 차단한 출판사</h2>
+    <ul class="list" id="blockedPublishers"></ul>
+    <p class="empty" id="noBlocked">책 카드의 “출판사 숨기기” 버튼으로 추가할 수 있습니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>직접 숨긴 책</h2>
+    <ul class="list" id="hiddenBooks"></ul>
+    <p class="empty" id="noHidden">책 카드의 “이 책 숨기기” 버튼으로 추가할 수 있습니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>차단 목록 공유</h2>
+    <p class="hint">내 차단 목록을 JSON 파일로 내보내거나 가져와 병합할 수 있습니다.</p>
+    <div class="actions" style="margin-top:8px">
+      <button id="exportList" class="secondary" type="button">목록 내보내기</button>
+      <label for="importFile" class="btn-label secondary">목록 가져오기</label>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </div>
+    <p class="hint" id="importMsg"></p>
+  </div>
+
+  <div class="card">
+    <label class="title" for="keywords">숨길 키워드 <span class="hint">(한 줄에 하나씩)</span></label>
+    <textarea id="keywords" placeholder="AI 생성&#10;인공지능 생성"></textarea>
+
+    <label class="title" for="authors">숨길 저자 <span class="hint">(한 줄에 하나씩, 선택)</span></label>
+    <textarea id="authors" placeholder="저자 이름"></textarea>
+
+    <label class="title" for="publishers">추가 차단 출판사 <span class="hint">(한 줄에 하나씩, 선택)</span></label>
+    <textarea id="publishers" placeholder="출판사 이름"></textarea>
+
+    <div class="actions">
+      <button id="save" type="button">저장</button>
+      <span class="saved" id="saved">저장됨 — 열린 서점 탭에 즉시 적용됩니다.</span>
+    </div>
+  </div>
+
+  <p class="hint" style="margin-top:8px">모든 설정은 브라우저 내 저장소에만 보관되며 외부 서버로 전송되지 않습니다.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

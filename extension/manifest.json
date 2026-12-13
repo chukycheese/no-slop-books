@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "version": "1.0.0",
+  "default_locale": "ko",
+  "description": "__MSG_extDesc__",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "__MSG_actionTitle__"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*.millie.co.kr/*",
+    "*://*.kyobobook.co.kr/*",
+    "*://*.ridibooks.com/*",
+    "*://*.aladin.co.kr/*",
+    "*://*.yes24.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.millie.co.kr/*",
+        "*://*.kyobobook.co.kr/*",
+        "*://*.ridibooks.com/*",
+        "*://*.aladin.co.kr/*",
+        "*://*.yes24.com/*"
+      ],
+      "js": [
+        "adapters/registry.js",
+        "adapters/millie.js",
+        "adapters/kyobo.js",
+        "adapters/ridi.js",
+        "adapters/aladin.js",
+        "adapters/yes24.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "defaults.json"
+      ],
+      "matches": [
+        "*://*.millie.co.kr/*",
+        "*://*.kyobobook.co.kr/*",
+        "*://*.ridibooks.com/*",
+        "*://*.aladin.co.kr/*",
+        "*://*.yes24.com/*"
+      ]
+    }
+  ]
+}

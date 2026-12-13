@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "NoSlopBooks — Hide AI Books & Publishers",
+    "description": "Extension name in English"
+  },
+  "extDesc": {
+    "message": "Hide AI-generated books and blocked publishers across Millie, Kyobo, Ridi, Aladin, and YES24.",
+    "description": "Extension short description in English (<= 132 chars)"
+  },
+  "actionTitle": {
+    "message": "NoSlopBooks",
+    "description": "Toolbar icon tooltip"
+  }
+}
