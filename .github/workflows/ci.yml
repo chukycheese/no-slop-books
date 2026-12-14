@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate extension manifest and referenced files
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          ext_dir = pathlib.Path("extension")
+          manifest_path = ext_dir / "manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+          assert manifest.get("manifest_version") == 3, "manifest_version must be 3"
+
+          name = manifest.get("name")
+          assert isinstance(name, str) and name.strip(), "name must be a non-empty string"
+
+          version = manifest.get("version")
+          assert isinstance(version, str) and version.strip(), "version must be a non-empty string"
+
+          referenced = []
+
+          icons = manifest.get("icons", {})
+          assert isinstance(icons, dict), "icons must be an object"
+          referenced.extend(icons.values())
+
+          action = manifest.get("action", {})
+          if isinstance(action, dict):
+              default_icon = action.get("default_icon")
+              if isinstance(default_icon, str):
+                  referenced.append(default_icon)
+              elif isinstance(default_icon, dict):
+                  referenced.extend(default_icon.values())
+              default_popup = action.get("default_popup")
+              if default_popup:
+                  referenced.append(default_popup)
+
+          background = manifest.get("background", {})
+          if isinstance(background, dict) and background.get("service_worker"):
+              referenced.append(background["service_worker"])
+
+          for cs in manifest.get("content_scripts", []):
+              referenced.extend(cs.get("js", []))
+              referenced.extend(cs.get("css", []))
+
+          for war in manifest.get("web_accessible_resources", []):
+              for res in war.get("resources", []):
+                  if any(ch in res for ch in "*?["):
+                      matches = list(ext_dir.glob(res))
+                      assert matches, f"web_accessible_resources pattern matched no files: {res}"
+                  else:
+                      referenced.append(res)
+
+          default_locale = manifest.get("default_locale")
+          if default_locale:
+              referenced.append(f"_locales/{default_locale}/messages.json")
+
+          for rel in referenced:
+              target = (ext_dir / rel).resolve()
+              assert target.is_relative_to(ext_dir.resolve()), f"path escapes extension/: {rel}"
+              assert target.is_file(), f"referenced file missing under extension/: {rel}"
+
+          print(f"Validated manifest.json (v{version}) and {len(referenced)} referenced file entries.")
+          PY
+
+      - name: Syntax-check extension JavaScript files
+        run: |
+          find extension -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Package extension and inspect zip archive
+        env:
+          DIST_DIR: ${{ runner.temp }}/dist
+        run: |
+          bash scripts/package-extension.sh
+          python3 - <<'PY' "$DIST_DIR"
+          import pathlib
+          import sys
+          import zipfile
+
+          dist_dir = pathlib.Path(sys.argv[1])
+          zips = list(dist_dir.glob("no-slop-books-v*.zip"))
+          assert len(zips) == 1, f"expected 1 zip archive, found {len(zips)}: {zips}"
+
+          zip_path = zips[0]
+          with zipfile.ZipFile(zip_path) as zf:
+              names = set(zf.namelist())
+
+          required = {
+              "manifest.json",
+              "popup.html",
+              "popup.js",
+              "content.js",
+              "defaults.json",
+          }
+          missing = required - names
+          assert not missing, f"zip missing expected files: {sorted(missing)}"
+
+          unwanted = [
+              n for n in names
+              if n.endswith(".DS_Store")
+              or n.startswith("__MACOSX/")
+              or n.endswith("Thumbs.db")
+              or n.endswith(".map")
+              or n.startswith(".git/")
+          ]
+          assert not unwanted, f"zip contains unwanted files: {unwanted}"
+          print(f"Verified zip archive {zip_path.name} ({len(names)} entries).")
+          PY
+
+      - name: Verify clean working tree
+        run: |
+          test -z "$(git status --porcelain)"
