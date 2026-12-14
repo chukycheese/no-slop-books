@@ -24,7 +24,7 @@
 사용자는 확장 프로그램 팝업에서 차단 목록을 언제든지 수정·삭제하거나 내보내기/초기화할 수 있으며, 확장 프로그램을 삭제하면 브라우저에 저장된 로컬 데이터가 함께 제거됩니다.
 
 ### 5. 문의처
-개인정보 관련 문의는 `chu.kyoyoung@gmail.com` 또는 [GitHub Issues](https://github.com/chukycheese/no-slop-books/issues)로 연락해 주세요.
+개인정보 관련 문의는 [GitHub Issues](https://github.com/chukycheese/no-slop-books/issues)로 남겨 주세요.
 
 ---
 
@@ -49,4 +49,4 @@
 You can view, export, modify, or clear your lists at any time from the extension popup. Uninstalling the extension removes its local storage from your browser.
 
 ### 5. Contact
-For privacy questions, contact `chu.kyoyoung@gmail.com` or open an issue on [GitHub Issues](https://github.com/chukycheese/no-slop-books/issues).
+For privacy questions, please open an issue on [GitHub Issues](https://github.com/chukycheese/no-slop-books/issues).
