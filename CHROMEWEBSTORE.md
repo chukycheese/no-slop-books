@@ -131,8 +131,10 @@ Korean (ko) — with English (`en`) localization included.
 
 ## Developer Info
 
-- **Publisher Name** [REQUIRED]: `Kyoyoung Chu`
-- **Contact Email** [REQUIRED]: `chu.kyoyoung@gmail.com`
+> Fill these two values in the Chrome Web Store Developer Dashboard **Account tab** only. They are intentionally not written into this document, the repository, or the public privacy policy.
+
+- **Publisher Name** [REQUIRED]: the publisher name registered on the store dashboard account (not a personal name in any public file)
+- **Contact Email** [REQUIRED]: `<CWS 개발자 계정 이메일>` — use the address registered in the dashboard Account tab
 - **Support URL / Email** [RECOMMENDED]: `https://github.com/chukycheese/no-slop-books/issues`
 - **Homepage URL** [RECOMMENDED]: `https://github.com/chukycheese/no-slop-books`
 
@@ -146,7 +148,7 @@ Korean (ko) — with English (`en`) localization included.
 
 1. **Developer Registration**: Pay the one-time $5 Chrome Web Store developer registration fee under your Google account in the Chrome Web Store Developer Dashboard.
 2. **Host Privacy Policy**: Push this repository to GitHub and enable GitHub Pages on `docs/` so `https://chukycheese.github.io/no-slop-books/privacy.html` returns HTTP 200 before submitting.
-3. **Developer Contact**: Confirmed as `Kyoyoung Chu` / `chu.kyoyoung@gmail.com` in `PRIVACY.md`, `docs/privacy.html`, and `CHROMEWEBSTORE.md` (mirror in CWS Dashboard Account tab).
+3. **Developer Contact**: Enter the publisher name and contact email only in the Chrome Web Store Developer Dashboard Account tab (use the address registered on the developer account). The public repository and the privacy policy name no personal name or personal email and list GitHub Issues (`https://github.com/chukycheese/no-slop-books/issues`) as the contact channel.
 4. **Build Clean ZIP**: Run `bash scripts/package-extension.sh` to produce `dist/no-slop-books-v1.0.0.zip` (contains only `extension/` contents, no dev files or `CHROMEWEBSTORE.md`).
 5. **Upload & Fill Dashboard**:
    - Upload `dist/no-slop-books-v1.0.0.zip`.
