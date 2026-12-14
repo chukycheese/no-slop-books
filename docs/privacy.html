@@ -67,56 +67,90 @@
 <body>
   <main>
     <h1>NoSlopBooks 개인정보처리방침 <span class="pill">v1.0.0</span></h1>
-    <p class="meta">최종 수정일 / Last Updated: 2026-12-13</p>
+    <p class="meta">최종 수정일 / Last Updated: 2026-12-14</p>
 
     <h2>한국어 (Korean)</h2>
-    <p><strong>NoSlopBooks</strong>는 사용자의 개인정보를 수집, 저장, 판매하거나 외부 개발자 서버로 전송하지 않습니다.</p>
+    <p><strong>NoSlopBooks</strong>는 사용자의 개인정보를 일체 수집·판매·외부 전송하지 않으며, 모든 기능은 사용자의 브라우저 내에서만 동작합니다.</p>
 
     <h3>1. 수집 및 외부 전송하는 데이터 없음</h3>
     <ul>
-      <li>별도의 개발자 서버를 운영하지 않으며, 검색어·열람 도서·서점 계정·IP 주소 등 어떠한 개인정보도 외부로 전송하지 않습니다.</li>
+      <li>별도의 개발자 서버를 운영하지 않으며, 검색어·열람 도서·서점 계정·IP 주소·방문 기록 등 어떠한 개인정보도 외부로 전송하지 않습니다.</li>
       <li>제3자 분석(Analytics), 광고, 추적 스크립트를 일체 사용하지 않습니다.</li>
+      <li><strong>서점 페이지와의 통신</strong>: 밀리의서재·교보문고처럼 목록 화면에 AI 제작 표시나 출판사명이 없는 서점에서는 도서 상세 정보를 확인하기 위해 <strong>해당 서점의 상세 페이지를 사용자의 브라우저에서 직접 불러옵니다</strong>(same-origin 요청). 이는 그 서점 사이트와의 직접 통신일 뿐이며, 개발자 서버나 다른 제3자에게는 아무 정보도 전송되지 않습니다. 요청은 이미 열려 있는 서점 도메인 안에서만 이뤄지고, 사용자가 그 서점에 로그인해 있다면 그 요청에 브라우저의 로그인 세션이 함께 쓰일 수 있습니다. 요청 결과는 아래 2항의 로컬 캐시에만 보관됩니다.</li>
     </ul>
 
     <h3>2. 브라우저 내 저장 데이터</h3>
+    <p>사용자가 직접 설정한 값과 확장 프로그램이 계산한 값만 브라우저 내부 저장소에 보관됩니다.</p>
     <ul>
-      <li><strong>설정 및 차단 목록 (<code>chrome.storage.sync</code>)</strong>: 필터 사용 여부, 숨김/흐리게 모드, 키워드·저자·출판사 목록, 직접 숨긴 도서 ID, 기본 차단 출판사 허용 설정이 저장됩니다. Chrome 동기화를 켠 경우 사용자의 Google 계정을 통해 본인 기기 간에만 동기화됩니다.</li>
-      <li><strong>로컬 판별 캐시 (<code>chrome.storage.local</code>)</strong>: 도서 상세 페이지의 AI 제작 표시 확인 결과를 최대 7일간 브라우저 내부에 임시 캐시하며, 외부로 전송되지 않습니다.</li>
+      <li><strong>설정 및 차단 목록 (<code>chrome.storage.sync</code>)</strong>: 필터 사용 여부(<code>enabled</code>), 숨김/흐리게 모드(<code>mode</code>), 도서 상세 페이지 확인 활성화 여부(<code>detailCheck</code>), 사용자 지정 키워드·저자·출판사 목록(<code>keywords</code>·<code>authors</code>·<code>publishers</code>), 직접 숨긴 도서 ID(<code>hiddenBooks</code>), 기본 차단 출판사 중 허용한 항목(<code>disabledDefaultPublishers</code>)이 저장됩니다. Chrome 동기화를 켠 경우 사용자의 Google 계정을 통해 본인 기기 간에만 동기화됩니다.</li>
+      <li><strong>로컬 판별 캐시 (<code>chrome.storage.local</code> / <code>aiCache</code>)</strong>: 상세 페이지에서 확인한 AI 제작 표시 여부와 출판사명을 도서 ID별로 저장하며, 항목마다 확인 시각이 함께 기록됩니다. 외부로 전송되지 않습니다.</li>
+      <li><strong>필터링 통계 (<code>chrome.storage.local</code> / <code>counts</code>)</strong>: 마지막으로 방문한 서점의 식별자(<code>site</code>: <code>kyobo</code>, <code>millie</code>, <code>ridi</code>, <code>aladin</code>, <code>yes24</code> 중 하나), 사유별로 숨긴 카드 수(<code>ai</code>·<code>publisher</code>·<code>keyword</code>·<code>manual</code>, 합계 <code>total</code>), 통계 갱신 시각(<code>updatedAt</code>). 팝업에 숫자로 보여 주기 위한 값으로, 어떤 책을 보았는지 같은 개별 열람 기록은 담지 않습니다.</li>
     </ul>
 
     <h3>3. 권한 사용 목적</h3>
     <ul>
-      <li><code>storage</code>: 사용자 설정, 차단 목록, 7일 로컬 캐시를 브라우저에 저장합니다.</li>
-      <li>지정된 5개 서점 도메인(<code>millie.co.kr</code>, <code>kyobobook.co.kr</code>, <code>ridibooks.com</code>, <code>aladin.co.kr</code>, <code>yes24.com</code>): 도서 카드 식별, 공식 AI 제작 표시 및 출판사명 확인, 카드 내 숨기기 버튼 표시 목적에만 사용됩니다.</li>
+      <li><code>storage</code>: 위 2항의 설정·차단 목록·로컬 캐시·통계를 브라우저에 저장합니다.</li>
+      <li>지정된 5개 서점 도메인(<code>millie.co.kr</code>, <code>kyobobook.co.kr</code>, <code>ridibooks.com</code>, <code>aladin.co.kr</code>, <code>yes24.com</code>): 도서 카드 식별, 공식 AI 제작 표시 및 출판사명 확인, 카드 내 숨기기 버튼 표시 목적에만 사용되며, 그 밖의 사이트에서는 전혀 동작하지 않습니다.</li>
     </ul>
 
-    <h3>4. 문의처</h3>
+    <h3>4. 데이터 삭제 및 제어</h3>
+    <ul>
+      <li><strong>개별 삭제</strong>: 팝업의 목록에서 차단 출판사·숨긴 도서를 항목별로 삭제할 수 있고, 기본 차단 출판사는 '허용'/'차단 복원'으로 항목별 전환할 수 있습니다.</li>
+      <li><strong>통계 초기화</strong>: 팝업의 '초기화' 버튼으로 필터링 통계를 0으로 되돌릴 수 있습니다.</li>
+      <li><strong>내보내기/가져오기</strong>: 차단 목록(출판사·숨긴 도서·저자·허용한 기본 출판사)을 JSON 파일로 내보내거나 가져와 병합할 수 있습니다. 내보낸 파일은 사용자의 기기에만 저장되며 어디에도 전송되지 않습니다.</li>
+      <li><strong>전체 삭제</strong>: 캐시·통계·설정을 포함한 확장 프로그램의 모든 로컬 데이터는 확장 프로그램을 삭제(Chrome의 'Chrome에서 삭제')하면 브라우저에서 즉시 함께 완전히 삭제됩니다. Chrome 동기화로 본인 Google 계정에 동기화된 설정은 Chrome 동기화 설정에서 함께 관리·삭제할 수 있습니다.</li>
+    </ul>
+
+    <h3>5. 외부 링크</h3>
+    <ul>
+      <li>팝업의 후원 링크(Buy Me a Coffee)와 본 문서의 GitHub Issues 링크는 <strong>사용자가 직접 클릭할 때만</strong> 새 탭으로 열립니다. 확장 프로그램이 이 주소들로 백그라운드에서 자동으로 요청을 보내는 동작은 없습니다.</li>
+      <li>후원은 전적으로 자발적이며, 후원 여부와 관계없이 모든 기능을 동일하게 사용할 수 있습니다.</li>
+    </ul>
+
+    <h3>6. 문의처</h3>
     <p>문의: <a href="https://github.com/chukycheese/no-slop-books/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a></p>
 
     <hr>
 
     <h2>English</h2>
-    <p><strong>NoSlopBooks</strong> does not collect, sell, or transmit any personal data or browsing history to the developer or third parties.</p>
+    <p><strong>NoSlopBooks</strong> collects nothing, sells nothing, and transmits nothing to the developer or any third party; every feature runs entirely inside your own browser.</p>
 
     <h3>1. No External Data Collection</h3>
     <ul>
-      <li>No developer-operated server exists. Search queries, viewed books, bookstore credentials, and IP addresses are never transmitted off your device.</li>
+      <li>No developer-operated server exists. Search queries, viewed books, bookstore credentials, IP addresses, and browsing history are never transmitted off your device.</li>
       <li>No third-party analytics, advertising, or tracking libraries are used.</li>
+      <li><strong>Communication with bookstore pages</strong>: On stores whose listing pages do not show an AI-production disclosure or publisher name (for example Millie's Library and Kyobo Book Centre), the extension fetches that store's own book detail page directly from your browser (a same-origin request) to read those details. This is direct communication with that bookstore site only — nothing is sent to any developer server or other third party. The request stays within the store domain you already have open, and if you are signed in to that store your browser's existing session may accompany the request. The result is kept only in the local cache described in section 2.</li>
     </ul>
 
     <h3>2. Browser-Stored Data</h3>
+    <p>Only values you set yourself and values the extension computes are stored in your browser.</p>
     <ul>
-      <li><strong>Preferences &amp; Blocklists (<code>chrome.storage.sync</code>)</strong>: Stores filter settings, hide/dim mode, custom keywords/authors/publishers, hidden book IDs, and default-list overrides. Synced solely across your own devices via your Google Account when Chrome Sync is enabled.</li>
-      <li><strong>Local Cache (<code>chrome.storage.local</code>)</strong>: Caches book detail AI-disclosure verification results locally for up to 7 days to reduce repeated requests.</li>
+      <li><strong>Preferences &amp; Blocklists (<code>chrome.storage.sync</code>)</strong>: Filter toggle (<code>enabled</code>), hide/dim mode (<code>mode</code>), detail-page check toggle (<code>detailCheck</code>), custom keywords/authors/publishers (<code>keywords</code>, <code>authors</code>, <code>publishers</code>), manually hidden book IDs (<code>hiddenBooks</code>), and allowed-default publisher overrides (<code>disabledDefaultPublishers</code>). When Chrome Sync is enabled in your browser, these preferences sync only across your own devices via your Google Account.</li>
+      <li><strong>Local Verification Cache (<code>chrome.storage.local</code>, key <code>aiCache</code>)</strong>: Stores, per book ID, whether the detail page showed an official AI-production disclosure and what publisher name it showed, each with the time it was checked. Never transmitted anywhere.</li>
+      <li><strong>Filtering Counters (<code>chrome.storage.local</code>, key <code>counts</code>)</strong>: The identifier of the last bookstore you visited (<code>site</code>: one of <code>kyobo</code>, <code>millie</code>, <code>ridi</code>, <code>aladin</code>, <code>yes24</code>), the number of cards hidden by reason (<code>ai</code>, <code>publisher</code>, <code>keyword</code>, <code>manual</code>, and the <code>total</code>), and the time the counters were last updated (<code>updatedAt</code>). These exist only to display numbers in the popup and contain no per-book browsing record.</li>
     </ul>
 
     <h3>3. Permissions</h3>
     <ul>
-      <li><code>storage</code>: Stores your preferences, blocklists, and local 7-day cache.</li>
-      <li>Host permissions (<code>millie.co.kr</code>, <code>kyobobook.co.kr</code>, <code>ridibooks.com</code>, <code>aladin.co.kr</code>, <code>yes24.com</code>): Used strictly on those five bookstore sites to detect book cards, check official AI-production disclosures and publisher names, and render per-card Hide buttons.</li>
+      <li><code>storage</code>: Saves the preferences, blocklists, local cache, and counters described in section 2.</li>
+      <li>Host permissions (<code>millie.co.kr</code>, <code>kyobobook.co.kr</code>, <code>ridibooks.com</code>, <code>aladin.co.kr</code>, <code>yes24.com</code>): Used strictly on those five bookstore sites to detect book cards, check official AI-production disclosures and publisher names, and render per-card Hide buttons. It does nothing on any other site.</li>
     </ul>
 
-    <h3>4. Contact</h3>
+    <h3>4. User Control &amp; Deletion</h3>
+    <ul>
+      <li><strong>Remove individual items</strong>: In the popup you can delete blocked publishers and hidden books one by one, and toggle each default-blocked publisher between "allow" and "restore block".</li>
+      <li><strong>Reset counters</strong>: The popup's reset button returns the filtering counters to zero.</li>
+      <li><strong>Export / import</strong>: You can export your blocklists (publishers, hidden books, authors, allowed default publishers) to a JSON file, or import one and merge it. The exported file is saved on your device only and is never transmitted.</li>
+      <li><strong>Delete everything</strong>: All local data — cache, counters, and settings — is erased from your browser at once when you remove the extension ("Remove from Chrome"). Settings synced to your own Google Account via Chrome Sync can be managed or deleted in your Chrome Sync settings.</li>
+    </ul>
+
+    <h3>5. External Links</h3>
+    <ul>
+      <li>The voluntary support link (Buy Me a Coffee) in the popup and the GitHub Issues link in this document open in a new tab <strong>only when you click them</strong>. The extension never contacts these addresses automatically in the background.</li>
+      <li>Support is entirely voluntary, and every feature is available the same way regardless of whether you contribute.</li>
+    </ul>
+
+    <h3>6. Contact</h3>
     <p>Contact: <a href="https://github.com/chukycheese/no-slop-books/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a></p>
   </main>
 </body>
