@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXT_DIR="$ROOT_DIR/extension"
-DIST_DIR="$ROOT_DIR/dist"
+DIST_DIR="${DIST_DIR:-$ROOT_DIR/dist}"
 
 python3 - <<'PY' "$EXT_DIR"
 import json, pathlib, sys
@@ -35,7 +35,7 @@ for locale in ("ko", "en"):
 print(f"Manifest OK (v{version})")
 PY
 
-VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$EXT_DIR/manifest.json")"
+VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$EXT_DIR/manifest.json")"
 mkdir -p "$DIST_DIR"
 OUT_ZIP="$DIST_DIR/no-slop-books-v${VERSION}.zip"
 rm -f "$OUT_ZIP"
