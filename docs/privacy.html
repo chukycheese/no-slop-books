@@ -67,7 +67,7 @@
 <body>
   <main>
     <h1>NoSlopBooks 개인정보처리방침 <span class="pill">v1.0.0</span></h1>
-    <p class="meta">최종 수정일 / Last Updated: 2026-12-14</p>
+    <p class="meta">최종 수정일 / Last Updated: 2026-12-16</p>
 
     <h2>한국어 (Korean)</h2>
     <p><strong>NoSlopBooks</strong>는 사용자의 개인정보를 일체 수집·판매·외부 전송하지 않으며, 모든 기능은 사용자의 브라우저 내에서만 동작합니다.</p>
@@ -83,7 +83,7 @@
     <p>사용자가 직접 설정한 값과 확장 프로그램이 계산한 값만 브라우저 내부 저장소에 보관됩니다.</p>
     <ul>
       <li><strong>설정 및 차단 목록 (<code>chrome.storage.sync</code>)</strong>: 필터 사용 여부(<code>enabled</code>), 숨김/흐리게 모드(<code>mode</code>), 도서 상세 페이지 확인 활성화 여부(<code>detailCheck</code>), 사용자 지정 키워드·저자·출판사 목록(<code>keywords</code>·<code>authors</code>·<code>publishers</code>), 직접 숨긴 도서 ID(<code>hiddenBooks</code>), 기본 차단 출판사 중 허용한 항목(<code>disabledDefaultPublishers</code>)이 저장됩니다. Chrome 동기화를 켠 경우 사용자의 Google 계정을 통해 본인 기기 간에만 동기화됩니다.</li>
-      <li><strong>로컬 판별 캐시 (<code>chrome.storage.local</code> / <code>aiCache</code>)</strong>: 상세 페이지에서 확인한 AI 제작 표시 여부와 출판사명을 도서 ID별로 저장하며, 항목마다 확인 시각이 함께 기록됩니다. 외부로 전송되지 않습니다.</li>
+      <li><strong>로컬 판별 캐시 (<code>chrome.storage.local</code> / <code>aiCache</code>)</strong>: 상세 페이지에서 확인한 AI 제작 표시 여부와 출판사명을 도서 ID별로 저장하며, 항목마다 확인 시각이 함께 기록됩니다. 확인한 지 7일이 지난 도서는 다음에 목록에 나타날 때 다시 확인하며, 저장된 항목 자체는 확장 프로그램을 삭제하거나 브라우저의 확장 프로그램 데이터를 지울 때까지 유지됩니다. 외부로 전송되지 않습니다.</li>
       <li><strong>필터링 통계 (<code>chrome.storage.local</code> / <code>counts</code>)</strong>: 마지막으로 방문한 서점의 식별자(<code>site</code>: <code>kyobo</code>, <code>millie</code>, <code>ridi</code>, <code>aladin</code>, <code>yes24</code> 중 하나), 사유별로 숨긴 카드 수(<code>ai</code>·<code>publisher</code>·<code>keyword</code>·<code>manual</code>, 합계 <code>total</code>), 통계 갱신 시각(<code>updatedAt</code>). 팝업에 숫자로 보여 주기 위한 값으로, 어떤 책을 보았는지 같은 개별 열람 기록은 담지 않습니다.</li>
     </ul>
 
@@ -126,7 +126,7 @@
     <p>Only values you set yourself and values the extension computes are stored in your browser.</p>
     <ul>
       <li><strong>Preferences &amp; Blocklists (<code>chrome.storage.sync</code>)</strong>: Filter toggle (<code>enabled</code>), hide/dim mode (<code>mode</code>), detail-page check toggle (<code>detailCheck</code>), custom keywords/authors/publishers (<code>keywords</code>, <code>authors</code>, <code>publishers</code>), manually hidden book IDs (<code>hiddenBooks</code>), and allowed-default publisher overrides (<code>disabledDefaultPublishers</code>). When Chrome Sync is enabled in your browser, these preferences sync only across your own devices via your Google Account.</li>
-      <li><strong>Local Verification Cache (<code>chrome.storage.local</code>, key <code>aiCache</code>)</strong>: Stores, per book ID, whether the detail page showed an official AI-production disclosure and what publisher name it showed, each with the time it was checked. Never transmitted anywhere.</li>
+      <li><strong>Local Verification Cache (<code>chrome.storage.local</code>, key <code>aiCache</code>)</strong>: Stores, per book ID, whether the detail page showed an official AI-production disclosure and what publisher name it showed, each with the time it was checked. A book is re-checked only after 7 days have passed since its entry was written; the entry itself stays stored until you remove the extension or clear its extension data. Never transmitted anywhere.</li>
       <li><strong>Filtering Counters (<code>chrome.storage.local</code>, key <code>counts</code>)</strong>: The identifier of the last bookstore you visited (<code>site</code>: one of <code>kyobo</code>, <code>millie</code>, <code>ridi</code>, <code>aladin</code>, <code>yes24</code>), the number of cards hidden by reason (<code>ai</code>, <code>publisher</code>, <code>keyword</code>, <code>manual</code>, and the <code>total</code>), and the time the counters were last updated (<code>updatedAt</code>). These exist only to display numbers in the popup and contain no per-book browsing record.</li>
     </ul>
 

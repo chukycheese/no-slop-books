@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — NoSlopBooks
 
-> Last Updated: 2026-12-13
+> Last Updated: 2026-12-16
 
 ## Store Listing
 
@@ -97,7 +97,7 @@ Korean (ko) — with English (`en`) localization included.
 
 | Permission | Type | Justification |
 |------------|------|---------------|
-| `storage` | permissions | Stores the user's filter preferences (enable toggle, hide/dim mode, custom keywords/authors/publishers, hidden book IDs, and allowed-default overrides) across sessions (`chrome.storage.sync`) and caches book AI-disclosure check results locally for 7 days (`chrome.storage.local`) to minimize repeated requests to bookstore pages. |
+| `storage` | permissions | Stores the user's filter preferences (enable toggle, hide/dim mode, custom keywords/authors/publishers, hidden book IDs, and allowed-default overrides) across sessions (`chrome.storage.sync`) and caches book AI-disclosure check results locally (`chrome.storage.local`, key `aiCache`) so that each book is checked at most once every 7 days. These cache entries stay in the browser until the extension is removed or the browser's extension data is cleared; they are never transmitted off-device. |
 | `*://*.millie.co.kr/*` | host_permissions | Needed to detect book cards on Millie search/list pages, inject per-card Hide buttons, and fetch Millie book detail pages on the same origin to read the official "제작 방식: AI 생성" disclosure label (which is not shown on search result cards). |
 | `*://*.kyobobook.co.kr/*` | host_permissions | Needed to detect book cards across `search.kyobobook.co.kr`, `product.kyobobook.co.kr`, and `ebook-product.kyobobook.co.kr`, extract publisher names from cards, inject per-card Hide buttons, and fetch Kyobo product detail pages to check official AI production disclosures (e.g., "AI(생성형) 활용 제작 도서"). |
 | `*://*.ridibooks.com/*` | host_permissions | Needed to detect book cards on `ridibooks.com` and `select.ridibooks.com`, read visible publisher names on cards for instant publisher filtering, and inject per-card Hide buttons. |
@@ -156,4 +156,4 @@ Korean (ko) — with English (`en`) localization included.
    - Paste each permission & host_permission justification from the table above.
 6. **Expected Review Timeline & Common Questions**:
    - Typical review takes **1–5 business days** for extensions with 5 domain-scoped `host_permissions`.
-   - If a reviewer asks why `millie.co.kr` and `kyobobook.co.kr` detail pages are fetched: explain that search listing cards on Millie and Kyobo omit the AI production label (`제작 방식: AI 생성` / `AI(생성형) 활용 제작 도서`), so the extension fetches only the same-site detail URL of visible cards (throttled and cached for 7 days) and never sends any data off-device.
+   - If a reviewer asks why `millie.co.kr` and `kyobobook.co.kr` detail pages are fetched: explain that search listing cards on Millie and Kyobo omit the AI production label (`제작 방식: AI 생성` / `AI(생성형) 활용 제작 도서`), so the extension fetches only the same-site detail URL of visible cards (throttled to at most 5 at a time, and each book is re-checked at most once every 7 days, with the result cached locally until the extension is removed) and never sends any data off-device.
