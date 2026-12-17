@@ -14,7 +14,8 @@
 
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const MAX_CONCURRENT = 5;
-  const FETCH_STAGGER_MS = 150;
+  // Snappy background lookups so a newly blocked publisher clears the page fast.
+  const FETCH_STAGGER_MS = 60;
   const RAF_BATCH_SIZE = 20;
 
   let defaultPublishers = [];
@@ -168,6 +169,11 @@
     card.dataset.nsbHidden = reason;
     if (counts[reason] !== undefined) counts[reason]++;
     void saveCounts();
+    // Remember the original inline style so collapsed shells (Swiper slides)
+    // can be restored verbatim when the card comes back.
+    if (card.classList.contains("swiper-slide") && card.dataset.nsbStyleBefore === undefined) {
+      card.dataset.nsbStyleBefore = card.getAttribute("style") || "";
+    }
 
     scheduleDomMutation(() => {
       if (!card.isConnected || card.dataset.nsbHidden !== reason) return;
@@ -175,20 +181,88 @@
         card.style.opacity = "0.24";
         card.style.filter = "grayscale(1)";
       } else {
-        card.style.display = "none";
+        collapseHiddenCard(card);
+        updateVirtuosoEmptyRow(card);
       }
     });
+  }
+
+  // A hidden card must leave no layout trace: Swiper slides keep inline
+  // margins that would leave empty gaps in the carousel.
+  function collapseHiddenCard(card) {
+    if (card.classList.contains("swiper-slide")) {
+      card.style.setProperty("display", "none", "important");
+      card.style.setProperty("margin-right", "0", "important");
+      card.style.setProperty("margin-left", "0", "important");
+    } else {
+      card.style.display = "none";
+    }
+  }
+
+  function restoreHiddenCard(card) {
+    if (card.dataset.nsbStyleBefore !== undefined) {
+      const styleBefore = card.dataset.nsbStyleBefore;
+      delete card.dataset.nsbStyleBefore;
+      if (styleBefore === "") card.removeAttribute("style");
+      else card.setAttribute("style", styleBefore);
+      // injectButtons may have anchored the toolbar to this card; re-anchor.
+      if (card.dataset.nsbTools) {
+        try {
+          if (getComputedStyle(card).position === "static") card.style.position = "relative";
+        } catch {}
+      }
+    } else {
+      card.style.display = "";
+      card.style.opacity = "";
+      card.style.filter = "";
+    }
   }
 
   function unhideCard(card) {
     if (!card || !card.dataset.nsbHidden) return;
     delete card.dataset.nsbHidden;
     scheduleDomMutation(() => {
-      card.style.display = "";
-      card.style.opacity = "";
-      card.style.filter = "";
+      // Re-hidden within the same batch: the hide mutation below restyles it.
+      if (card.dataset.nsbHidden) return;
+      restoreHiddenCard(card);
+      updateVirtuosoEmptyRow(card);
     });
   }
+
+  // Millie renders list rows with React Virtuoso. When every book card in a
+  // row's grid is hidden, collapse the grid so the empty row leaves no gap;
+  // restore it as soon as one card comes back. Rows keeping at least one
+  // visible card are never touched, so Virtuoso sizing stays stable.
+  function updateVirtuosoEmptyRow(card) {
+    if (settings.mode !== "hide") return;
+    let grid = null;
+    try {
+      const row = card.closest("[data-index]");
+      if (row && row.closest('[data-testid="virtuoso-item-list"]')) {
+        grid = row.querySelector(".grid");
+      }
+    } catch {}
+    if (!grid) return;
+    const cards = adapter.findCards(grid);
+    const allHidden = cards.length > 0 && cards.every((c) => c.dataset.nsbHidden);
+    if (allHidden) {
+      if (!grid.dataset.nsbEmptyRow) {
+        grid.dataset.nsbEmptyRow = "1";
+        grid.dataset.nsbRowStyle = grid.getAttribute("style") || "";
+        grid.style.setProperty("display", "none", "important");
+        grid.style.setProperty("padding", "0", "important");
+        grid.style.setProperty("margin", "0", "important");
+      }
+    } else if (grid.dataset.nsbEmptyRow) {
+      delete grid.dataset.nsbEmptyRow;
+      const styleBefore = grid.dataset.nsbRowStyle;
+      delete grid.dataset.nsbRowStyle;
+      if (styleBefore === "") grid.removeAttribute("style");
+      else grid.setAttribute("style", styleBefore);
+    }
+  }
+
+  const NARROW_CARD_MAX_PX = 150;
 
   function injectButtons(card) {
     if (!card || card.dataset.nsbTools) return;
@@ -217,6 +291,19 @@
         return b;
       };
 
+      // Narrow covers (e.g. ~100px Millie covers): stack the buttons vertically
+      // and compact them so the bar neither overlaps itself nor overflows.
+      let width = 0;
+      try {
+        width = card.getBoundingClientRect().width;
+      } catch {}
+      if (width > 0 && width < NARROW_CARD_MAX_PX) {
+        bar.style.flexDirection = "column";
+        bar.style.alignItems = "flex-end";
+        bar.style.gap = "3px";
+        bar.dataset.nsbNarrow = "1";
+      }
+
       const pubBtn = mkBtn("출판사 숨기기", "이 출판사의 책을 모두 숨깁니다");
       pubBtn.addEventListener("click", async () => {
         await blockPublisherForCard(card, pubBtn);
@@ -227,24 +314,52 @@
         await hideBook(card);
       });
 
+      if (bar.dataset.nsbNarrow) {
+        for (const b of [pubBtn, bookBtn]) {
+          b.style.fontSize = "10px";
+          b.style.padding = "1px 5px";
+        }
+      }
+
       bar.appendChild(pubBtn);
       bar.appendChild(bookBtn);
       card.appendChild(bar);
     });
   }
 
+  const inFlightBookIds = new Set();
+
+  // Fresh means: within TTL, and — when the adapter can query a JSON detail
+  // API — not a stale pre-API entry that carries no publisher (those used to
+  // be cached as { ai: false, publisher: null } by HTML scraping).
+  function isFreshDetailCache(entry) {
+    if (!entry) return false;
+    const ts = entry.checkedAt || entry.ts;
+    if (!ts || Date.now() - ts >= CACHE_TTL_MS) return false;
+    if (adapter.getDetailFetchSpec && entry.source !== "api" && entry.publisher == null) {
+      return false;
+    }
+    return true;
+  }
+
   function queueDetailCheck(card) {
     if (!settings.enabled || !settings.detailCheck || !adapter.supportsDetailCheck) return;
     if (card.dataset.nsbHidden) return;
     const bookId = getCardBookId(card);
-    if (!bookId || checkedCards.has(card)) return;
-    checkedCards.add(card);
+    if (!bookId) return;
 
     const cached = aiCache[bookId];
-    if (cached && Date.now() - cached.checkedAt < CACHE_TTL_MS) {
+    if (isFreshDetailCache(cached)) {
+      checkedCards.add(card);
       applyDetailResult(card, cached);
       return;
     }
+
+    // Missing or invalidated cache → (re)fetch. Cards queued before the
+    // invalidation get a second chance here.
+    if (inFlightBookIds.has(bookId)) return;
+    if (detailQueue.some((job) => job.bookId === bookId)) return;
+    checkedCards.add(card);
     detailQueue.push({ card, bookId });
     scheduleDetailPump();
   }
@@ -261,18 +376,17 @@
     while (detailActive < MAX_CONCURRENT && detailQueue.length) {
       const job = detailQueue.shift();
       detailActive++;
+      inFlightBookIds.add(job.bookId);
       checkDetail(job.card, job.bookId).finally(() => {
         detailActive--;
+        inFlightBookIds.delete(job.bookId);
         if (detailQueue.length) scheduleDetailPump();
       });
       await new Promise((r) => setTimeout(r, FETCH_STAGGER_MS));
     }
   }
 
-  async function fetchDetailResult(card, bookId) {
-    const href = adapter.getBookLink(card);
-    if (!href) return null;
-    const url = adapter.resolveDetailUrl ? adapter.resolveDetailUrl(href) : null;
+  async function fetchResultForUrl(url, bookId) {
     if (!url) return null;
     try {
       const res = await fetch(url, { credentials: "same-origin" });
@@ -281,7 +395,7 @@
       const text = stripToText(html);
       const result = {
         ai: adapter.isAiDetail ? adapter.isAiDetail(text) : false,
-        publisher: (adapter.getCardPublisher && adapter.getCardPublisher(card)) || extractPublisherFromText(text),
+        publisher: extractPublisherFromText(text),
         checkedAt: Date.now()
       };
       if (bookId) {
@@ -292,6 +406,44 @@
     } catch {
       return null;
     }
+  }
+
+  async function fetchApiDetail(spec, bookId) {
+    if (!spec || !spec.url) return null;
+    try {
+      const res = await fetch(spec.url, spec.init || { credentials: "omit" });
+      if (!res.ok) return null;
+      const payload = await res.json();
+      const result = spec.parse ? spec.parse(payload) : null;
+      if (!result) return null;
+      if (bookId) {
+        aiCache[bookId] = { ...result, checkedAt: Date.now() };
+        void saveCache();
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchDetailResult(card, bookId) {
+    const href = adapter.getBookLink(card);
+    if (!href) return null;
+    const cardPub = (adapter.getCardPublisher && adapter.getCardPublisher(card)) || null;
+    // Prefer the adapter's JSON detail hook (e.g. Millie's public API).
+    if (adapter.getDetailFetchSpec) {
+      const spec = adapter.getDetailFetchSpec(href, bookId);
+      const apiResult = await fetchApiDetail(spec, bookId);
+      if (apiResult) {
+        if (cardPub && !apiResult.publisher) apiResult.publisher = cardPub;
+        return apiResult;
+      }
+      // API failure: fall back to the classic HTML scrape below.
+    }
+    const url = adapter.resolveDetailUrl ? adapter.resolveDetailUrl(href) : null;
+    const result = await fetchResultForUrl(url, bookId);
+    if (result && cardPub && !result.publisher) result.publisher = cardPub;
+    return result;
   }
 
   async function checkDetail(card, bookId) {
@@ -358,6 +510,38 @@
       }
     });
     scan();
+    prioritizeDetailChecks();
+  }
+
+  // After a publisher block, look up the still-unknown cards on this page as
+  // fast as the queue allows (viewport-close cards first) so every matching
+  // book disappears in one pass.
+  function prioritizeDetailChecks() {
+    if (!settings.enabled || !settings.detailCheck || !adapter.supportsDetailCheck) return;
+    let viewport;
+    try {
+      viewport = { top: window.scrollY, bottom: window.scrollY + window.innerHeight };
+    } catch {
+      viewport = null;
+    }
+    const priority = (card) => {
+      if (!viewport) return 0;
+      let rect;
+      try {
+        rect = card.getBoundingClientRect();
+      } catch {
+        return 0;
+      }
+      const top = rect.top + viewport.top;
+      if (top >= viewport.top && top <= viewport.bottom) return 2; // in view
+      return top < viewport.top ? 1 : 0; // above beats far below
+    };
+    const cards = adapter.findCards(document)
+      .filter((card) => !card.dataset.nsbHidden && !card.dataset.nsbPublisher)
+      .sort((a, b) => priority(b) - priority(a));
+    for (const card of cards) {
+      queueDetailCheck(card);
+    }
   }
 
   async function hideBook(card) {
@@ -371,58 +555,233 @@
     hideCard(card, "manual");
   }
 
+  // ---------- Detail-page controls ----------
+
+  let detailPanel = null; // { host, status, pubBtn, bookBtn }
+
+  function getDetailBookId() {
+    return adapter.getBookId(location.pathname) || null;
+  }
+
+  async function resolveDetailPagePublisher() {
+    // Prefer the publisher parsed from the visible detail body DOM.
+    const domPub = adapter.getDetailBodyPublisher ? adapter.getDetailBodyPublisher() : null;
+    if (domPub) return domPub;
+    const bookId = getDetailBookId();
+    if (bookId && aiCache[bookId]?.publisher) return aiCache[bookId].publisher;
+    // JSON API hook (Millie's client-rendered pages have no publisher in HTML).
+    if (adapter.getDetailFetchSpec) {
+      const spec = adapter.getDetailFetchSpec(location.pathname, bookId);
+      const apiResult = await fetchApiDetail(spec, bookId);
+      if (apiResult?.publisher) return apiResult.publisher;
+    }
+    if (adapter.supportsDetailCheck) {
+      const result = await fetchResultForUrl(location.href, bookId);
+      if (result?.publisher) return result.publisher;
+    }
+    return null;
+  }
+
+  function detailBookBlocked() {
+    const bookId = getDetailBookId();
+    return Boolean(bookId && settings.hiddenBooks.includes(bookId));
+  }
+
+  function refreshDetailControls() {
+    if (!detailPanel || !detailPanel.status || !detailPanel.host.isConnected) return;
+    const publisher = detailPanel.publisher || null;
+    const pubBlocked = publisher ? matchesPublisherExact(publisher, effectivePublishers()) : false;
+    const bookHidden = detailBookBlocked();
+    const cached = getDetailBookId() ? aiCache[getDetailBookId()] : null;
+
+    const parts = [];
+    parts.push(publisher ? `출판사: ${publisher}` : "출판사: 확인 불가");
+    if (pubBlocked) parts.push("차단됨");
+    if (cached?.ai) parts.push("AI 생성 도서");
+    if (bookHidden) parts.push("이 책 숨김");
+    detailPanel.status.textContent = parts.join(" · ");
+
+    detailPanel.pubBtn.textContent = pubBlocked ? "차단됨" : "출판사 숨기기";
+    detailPanel.pubBtn.disabled = pubBlocked || !publisher;
+    detailPanel.bookBtn.textContent = bookHidden ? "숨김 해제" : "이 책 숨기기";
+  }
+
+  function setupDetailControls() {
+    if (!adapter.getDetailControlsHost) return;
+    const host = adapter.getDetailControlsHost();
+    if (!host) return;
+    if (detailPanel?.host === host && host.querySelector(":scope > .nsb-detail-tools")) {
+      detailPanel.publisher = adapter.getDetailBodyPublisher?.() || detailPanel.publisher || null;
+      refreshDetailControls();
+      return;
+    }
+    detailPanel = null;
+    if (host.querySelector(":scope > .nsb-detail-tools")) return;
+
+    detailPanel = { host, publisher: adapter.getDetailBodyPublisher?.() || null };
+    scheduleDomMutation(() => {
+      if (!host.isConnected || host.querySelector(":scope > .nsb-detail-tools")) return;
+
+      const bar = document.createElement("div");
+      bar.className = "nsb-detail-tools";
+      bar.style.cssText =
+        "display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:2px 4px;" +
+        "vertical-align:middle;white-space:nowrap;";
+
+      const status = document.createElement("span");
+      status.style.cssText = "font-size:11px;color:#5b6b83;font-family:system-ui,sans-serif;";
+
+      const mkBtn = () => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.style.cssText =
+          "font-size:11px;line-height:1.4;padding:2px 7px;border:1px solid #cbd5e1;" +
+          "border-radius:10px;background:rgba(255,255,255,0.94);color:#1b2a4a;" +
+          "cursor:pointer;font-family:system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08);";
+        b.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+        });
+        b.addEventListener("mousedown", (ev) => ev.stopPropagation());
+        return b;
+      };
+
+      const pubBtn = mkBtn();
+      pubBtn.addEventListener("click", async () => {
+        const publisher = await resolveDetailPagePublisher();
+        if (!publisher) {
+          detailPanel.status.textContent = "출판사 확인 불가";
+          return;
+        }
+        detailPanel.publisher = publisher;
+        const name = normalise(publisher);
+        const list = settings.publishers.includes(name)
+          ? settings.publishers
+          : [...settings.publishers, name];
+        const disabled = settings.disabledDefaultPublishers.filter((p) => p !== name);
+        settings.publishers = list;
+        settings.disabledDefaultPublishers = disabled;
+        try {
+          await chrome.storage.sync.set({ publishers: list, disabledDefaultPublishers: disabled });
+        } catch {}
+        const effPubs = effectivePublishers();
+        document.querySelectorAll("[data-nsb-publisher]").forEach((el) => {
+          if (matchesPublisherExact(el.dataset.nsbPublisher, effPubs)) {
+            hideCard(el, "publisher");
+          }
+        });
+        scan();
+        prioritizeDetailChecks();
+        refreshDetailControls();
+      });
+
+      const bookBtn = mkBtn();
+      bookBtn.addEventListener("click", async () => {
+        const bookId = getDetailBookId();
+        if (!bookId) return;
+        if (settings.hiddenBooks.includes(bookId)) {
+          settings.hiddenBooks = settings.hiddenBooks.filter((id) => id !== bookId);
+        } else {
+          settings.hiddenBooks = [...settings.hiddenBooks, bookId];
+        }
+        try {
+          await chrome.storage.sync.set({ hiddenBooks: settings.hiddenBooks });
+        } catch {}
+        scan();
+        refreshDetailControls();
+      });
+
+      bar.appendChild(status);
+      bar.appendChild(pubBtn);
+      bar.appendChild(bookBtn);
+      host.appendChild(bar);
+      detailPanel.status = status;
+      detailPanel.pubBtn = pubBtn;
+      detailPanel.bookBtn = bookBtn;
+      refreshDetailControls();
+    });
+  }
+
+  function scanDetailPage() {
+    setupDetailControls();
+    // The detail body itself (current book's links, publisher row) must never
+    // be treated as a hideable listing card.
+    const currentBookId = getDetailBookId();
+    const isBodyCard = (card) => {
+      if (detailPanel?.host && (card === detailPanel.host || card.contains(detailPanel.host))) return true;
+      if (!currentBookId) return false;
+      for (const a of card.querySelectorAll("a[href*='/book/']")) {
+        if (adapter.getBookId(a.getAttribute("href")) === currentBookId) return true;
+      }
+      return false;
+    };
+
+    const effPubs = effectivePublishers();
+    const cards = adapter.findCards(document).filter((card) => !isBodyCard(card));
+    for (const card of cards) {
+      processCard(card, effPubs);
+    }
+  }
+
+  function processCard(card, effPubs) {
+    const bookId = getCardBookId(card);
+    injectButtons(card);
+
+    // 1. Manual per-book block wins
+    if (bookId && settings.hiddenBooks.includes(bookId)) {
+      hideCard(card, "manual");
+      return;
+    }
+
+    // 2. Card-level AI disclosure fast path (e.g. YES24 "저 (AI 생성)")
+    if (adapter.isAiCard && adapter.isAiCard(card)) {
+      hideCard(card, "ai");
+      return;
+    }
+
+    // 3. Fast-path structured publisher extraction from card DOM (zero network fetch)
+    const cardPub = (adapter.getCardPublisher && adapter.getCardPublisher(card)) || card.dataset.nsbPublisher || null;
+    if (cardPub) card.dataset.nsbPublisher = cardPub;
+
+    if (effPubs.length) {
+      if (cardPub && matchesPublisherExact(cardPub, effPubs)) {
+        hideCard(card, "publisher");
+        return;
+      }
+      if (!cardPub) {
+        const rawText = normalise(card.textContent || "");
+        if (matchesPublisherInText(rawText, effPubs)) {
+          hideCard(card, "publisher");
+          return;
+        }
+      }
+    }
+
+    // 4. Keyword / author match on card text
+    const text = normalise(card.textContent || "");
+    const hit = [...settings.keywords, ...settings.authors].find((t) => t && text.includes(t));
+    if (hit) {
+      hideCard(card, "keyword");
+      return;
+    }
+
+    // 5. Detail-page check only for sites whose listings omit AI markers / publisher
+    if (settings.detailCheck && adapter.supportsDetailCheck) {
+      if (io) io.observe(card);
+      else queueDetailCheck(card);
+    }
+  }
+
   function scan() {
-    if (!settings.enabled || adapter.isDetailPage()) return;
+    if (!settings.enabled) return;
+    if (adapter.isDetailPage()) {
+      scanDetailPage();
+      return;
+    }
     const effPubs = effectivePublishers();
     const cards = adapter.findCards(document);
-
     for (const card of cards) {
-      const bookId = getCardBookId(card);
-      injectButtons(card);
-
-      // 1. Manual per-book block wins
-      if (bookId && settings.hiddenBooks.includes(bookId)) {
-        hideCard(card, "manual");
-        continue;
-      }
-
-      // 2. Card-level AI disclosure fast path (e.g. YES24 "저 (AI 생성)")
-      if (adapter.isAiCard && adapter.isAiCard(card)) {
-        hideCard(card, "ai");
-        continue;
-      }
-
-      // 3. Fast-path structured publisher extraction from card DOM (zero network fetch)
-      const cardPub = (adapter.getCardPublisher && adapter.getCardPublisher(card)) || card.dataset.nsbPublisher || null;
-      if (cardPub) card.dataset.nsbPublisher = cardPub;
-
-      if (effPubs.length) {
-        if (cardPub && matchesPublisherExact(cardPub, effPubs)) {
-          hideCard(card, "publisher");
-          continue;
-        }
-        if (!cardPub) {
-          const rawText = normalise(card.textContent || "");
-          if (matchesPublisherInText(rawText, effPubs)) {
-            hideCard(card, "publisher");
-            continue;
-          }
-        }
-      }
-
-      // 4. Keyword / author match on card text
-      const text = normalise(card.textContent || "");
-      const hit = [...settings.keywords, ...settings.authors].find((t) => t && text.includes(t));
-      if (hit) {
-        hideCard(card, "keyword");
-        continue;
-      }
-
-      // 5. Detail-page check only for sites whose listings omit AI markers / publisher
-      if (settings.detailCheck && adapter.supportsDetailCheck) {
-        if (io) io.observe(card);
-        else queueDetailCheck(card);
-      }
+      processCard(card, effPubs);
     }
   }
 
@@ -447,7 +806,7 @@
     await loadDefaults();
     await loadSettings();
     if (!document.body) return;
-    if (settings.enabled && !adapter.isDetailPage()) {
+    if (settings.enabled) {
       scan();
     }
 
@@ -466,7 +825,7 @@
       if (location.href !== lastHref) {
         lastHref = location.href;
         fullRescan();
-      } else if (settings.enabled && !adapter.isDetailPage()) {
+      } else if (settings.enabled) {
         scan();
       }
       if (++extra >= 5) clearInterval(iv);
