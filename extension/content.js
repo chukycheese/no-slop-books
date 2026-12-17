@@ -169,6 +169,11 @@
     card.dataset.nsbHidden = reason;
     if (counts[reason] !== undefined) counts[reason]++;
     void saveCounts();
+    // Remember the original inline style so collapsed shells (Swiper slides)
+    // can be restored verbatim when the card comes back.
+    if (card.classList.contains("swiper-slide") && card.dataset.nsbStyleBefore === undefined) {
+      card.dataset.nsbStyleBefore = card.getAttribute("style") || "";
+    }
 
     scheduleDomMutation(() => {
       if (!card.isConnected || card.dataset.nsbHidden !== reason) return;
@@ -176,19 +181,85 @@
         card.style.opacity = "0.24";
         card.style.filter = "grayscale(1)";
       } else {
-        card.style.display = "none";
+        collapseHiddenCard(card);
+        updateVirtuosoEmptyRow(card);
       }
     });
+  }
+
+  // A hidden card must leave no layout trace: Swiper slides keep inline
+  // margins that would leave empty gaps in the carousel.
+  function collapseHiddenCard(card) {
+    if (card.classList.contains("swiper-slide")) {
+      card.style.setProperty("display", "none", "important");
+      card.style.setProperty("margin-right", "0", "important");
+      card.style.setProperty("margin-left", "0", "important");
+    } else {
+      card.style.display = "none";
+    }
+  }
+
+  function restoreHiddenCard(card) {
+    if (card.dataset.nsbStyleBefore !== undefined) {
+      const styleBefore = card.dataset.nsbStyleBefore;
+      delete card.dataset.nsbStyleBefore;
+      if (styleBefore === "") card.removeAttribute("style");
+      else card.setAttribute("style", styleBefore);
+      // injectButtons may have anchored the toolbar to this card; re-anchor.
+      if (card.dataset.nsbTools) {
+        try {
+          if (getComputedStyle(card).position === "static") card.style.position = "relative";
+        } catch {}
+      }
+    } else {
+      card.style.display = "";
+      card.style.opacity = "";
+      card.style.filter = "";
+    }
   }
 
   function unhideCard(card) {
     if (!card || !card.dataset.nsbHidden) return;
     delete card.dataset.nsbHidden;
     scheduleDomMutation(() => {
-      card.style.display = "";
-      card.style.opacity = "";
-      card.style.filter = "";
+      // Re-hidden within the same batch: the hide mutation below restyles it.
+      if (card.dataset.nsbHidden) return;
+      restoreHiddenCard(card);
+      updateVirtuosoEmptyRow(card);
     });
+  }
+
+  // Millie renders list rows with React Virtuoso. When every book card in a
+  // row's grid is hidden, collapse the grid so the empty row leaves no gap;
+  // restore it as soon as one card comes back. Rows keeping at least one
+  // visible card are never touched, so Virtuoso sizing stays stable.
+  function updateVirtuosoEmptyRow(card) {
+    if (settings.mode !== "hide") return;
+    let grid = null;
+    try {
+      const row = card.closest("[data-index]");
+      if (row && row.closest('[data-testid="virtuoso-item-list"]')) {
+        grid = row.querySelector(".grid");
+      }
+    } catch {}
+    if (!grid) return;
+    const cards = adapter.findCards(grid);
+    const allHidden = cards.length > 0 && cards.every((c) => c.dataset.nsbHidden);
+    if (allHidden) {
+      if (!grid.dataset.nsbEmptyRow) {
+        grid.dataset.nsbEmptyRow = "1";
+        grid.dataset.nsbRowStyle = grid.getAttribute("style") || "";
+        grid.style.setProperty("display", "none", "important");
+        grid.style.setProperty("padding", "0", "important");
+        grid.style.setProperty("margin", "0", "important");
+      }
+    } else if (grid.dataset.nsbEmptyRow) {
+      delete grid.dataset.nsbEmptyRow;
+      const styleBefore = grid.dataset.nsbRowStyle;
+      delete grid.dataset.nsbRowStyle;
+      if (styleBefore === "") grid.removeAttribute("style");
+      else grid.setAttribute("style", styleBefore);
+    }
   }
 
   const NARROW_CARD_MAX_PX = 150;
