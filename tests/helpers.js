@@ -32,8 +32,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  *   - publishers: default blocked publishers list
  *   - sync: extra initial chrome.storage.sync values
  *   - local: extra initial chrome.storage.local values (e.g. aiCache)
+ *   - adapters: adapter files to load after registry.js (default millie)
  */
-async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [], sync = {}, local = {} }) {
+async function boot({
+  url,
+  html = "",
+  detailHtmlByUrl = {},
+  publishers = [],
+  sync = {},
+  local = {},
+  adapters = ["adapters/millie.js"]
+}) {
   const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
     url,
     pretendToBeVisual: true,
@@ -102,7 +111,7 @@ async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [], syn
   };
 
   // --- load extension scripts ----------------------------------------------
-  for (const rel of ["adapters/registry.js", "adapters/millie.js", "content.js"]) {
+  for (const rel of ["adapters/registry.js", ...adapters, "content.js"]) {
     window.eval(readExt(rel));
   }
 
