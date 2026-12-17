@@ -14,7 +14,8 @@
 
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const MAX_CONCURRENT = 5;
-  const FETCH_STAGGER_MS = 150;
+  // Snappy background lookups so a newly blocked publisher clears the page fast.
+  const FETCH_STAGGER_MS = 60;
   const RAF_BATCH_SIZE = 20;
 
   let defaultPublishers = [];
@@ -255,18 +256,39 @@
     });
   }
 
+  const inFlightBookIds = new Set();
+
+  // Fresh means: within TTL, and — when the adapter can query a JSON detail
+  // API — not a stale pre-API entry that carries no publisher (those used to
+  // be cached as { ai: false, publisher: null } by HTML scraping).
+  function isFreshDetailCache(entry) {
+    if (!entry) return false;
+    const ts = entry.checkedAt || entry.ts;
+    if (!ts || Date.now() - ts >= CACHE_TTL_MS) return false;
+    if (adapter.getDetailFetchSpec && entry.source !== "api" && entry.publisher == null) {
+      return false;
+    }
+    return true;
+  }
+
   function queueDetailCheck(card) {
     if (!settings.enabled || !settings.detailCheck || !adapter.supportsDetailCheck) return;
     if (card.dataset.nsbHidden) return;
     const bookId = getCardBookId(card);
-    if (!bookId || checkedCards.has(card)) return;
-    checkedCards.add(card);
+    if (!bookId) return;
 
     const cached = aiCache[bookId];
-    if (cached && Date.now() - cached.checkedAt < CACHE_TTL_MS) {
+    if (isFreshDetailCache(cached)) {
+      checkedCards.add(card);
       applyDetailResult(card, cached);
       return;
     }
+
+    // Missing or invalidated cache → (re)fetch. Cards queued before the
+    // invalidation get a second chance here.
+    if (inFlightBookIds.has(bookId)) return;
+    if (detailQueue.some((job) => job.bookId === bookId)) return;
+    checkedCards.add(card);
     detailQueue.push({ card, bookId });
     scheduleDetailPump();
   }
@@ -283,8 +305,10 @@
     while (detailActive < MAX_CONCURRENT && detailQueue.length) {
       const job = detailQueue.shift();
       detailActive++;
+      inFlightBookIds.add(job.bookId);
       checkDetail(job.card, job.bookId).finally(() => {
         detailActive--;
+        inFlightBookIds.delete(job.bookId);
         if (detailQueue.length) scheduleDetailPump();
       });
       await new Promise((r) => setTimeout(r, FETCH_STAGGER_MS));
@@ -313,11 +337,39 @@
     }
   }
 
+  async function fetchApiDetail(spec, bookId) {
+    if (!spec || !spec.url) return null;
+    try {
+      const res = await fetch(spec.url, spec.init || { credentials: "omit" });
+      if (!res.ok) return null;
+      const payload = await res.json();
+      const result = spec.parse ? spec.parse(payload) : null;
+      if (!result) return null;
+      if (bookId) {
+        aiCache[bookId] = { ...result, checkedAt: Date.now() };
+        void saveCache();
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchDetailResult(card, bookId) {
     const href = adapter.getBookLink(card);
     if (!href) return null;
-    const url = adapter.resolveDetailUrl ? adapter.resolveDetailUrl(href) : null;
     const cardPub = (adapter.getCardPublisher && adapter.getCardPublisher(card)) || null;
+    // Prefer the adapter's JSON detail hook (e.g. Millie's public API).
+    if (adapter.getDetailFetchSpec) {
+      const spec = adapter.getDetailFetchSpec(href, bookId);
+      const apiResult = await fetchApiDetail(spec, bookId);
+      if (apiResult) {
+        if (cardPub && !apiResult.publisher) apiResult.publisher = cardPub;
+        return apiResult;
+      }
+      // API failure: fall back to the classic HTML scrape below.
+    }
+    const url = adapter.resolveDetailUrl ? adapter.resolveDetailUrl(href) : null;
     const result = await fetchResultForUrl(url, bookId);
     if (result && cardPub && !result.publisher) result.publisher = cardPub;
     return result;
@@ -387,6 +439,38 @@
       }
     });
     scan();
+    prioritizeDetailChecks();
+  }
+
+  // After a publisher block, look up the still-unknown cards on this page as
+  // fast as the queue allows (viewport-close cards first) so every matching
+  // book disappears in one pass.
+  function prioritizeDetailChecks() {
+    if (!settings.enabled || !settings.detailCheck || !adapter.supportsDetailCheck) return;
+    let viewport;
+    try {
+      viewport = { top: window.scrollY, bottom: window.scrollY + window.innerHeight };
+    } catch {
+      viewport = null;
+    }
+    const priority = (card) => {
+      if (!viewport) return 0;
+      let rect;
+      try {
+        rect = card.getBoundingClientRect();
+      } catch {
+        return 0;
+      }
+      const top = rect.top + viewport.top;
+      if (top >= viewport.top && top <= viewport.bottom) return 2; // in view
+      return top < viewport.top ? 1 : 0; // above beats far below
+    };
+    const cards = adapter.findCards(document)
+      .filter((card) => !card.dataset.nsbHidden && !card.dataset.nsbPublisher)
+      .sort((a, b) => priority(b) - priority(a));
+    for (const card of cards) {
+      queueDetailCheck(card);
+    }
   }
 
   async function hideBook(card) {
@@ -414,6 +498,12 @@
     if (domPub) return domPub;
     const bookId = getDetailBookId();
     if (bookId && aiCache[bookId]?.publisher) return aiCache[bookId].publisher;
+    // JSON API hook (Millie's client-rendered pages have no publisher in HTML).
+    if (adapter.getDetailFetchSpec) {
+      const spec = adapter.getDetailFetchSpec(location.pathname, bookId);
+      const apiResult = await fetchApiDetail(spec, bookId);
+      if (apiResult?.publisher) return apiResult.publisher;
+    }
     if (adapter.supportsDetailCheck) {
       const result = await fetchResultForUrl(location.href, bookId);
       if (result?.publisher) return result.publisher;
@@ -510,6 +600,7 @@
           }
         });
         scan();
+        prioritizeDetailChecks();
         refreshDetailControls();
       });
 

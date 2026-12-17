@@ -142,6 +142,49 @@
       }
     },
 
+    getRawBookId(href) {
+      const m = (href || "").match(/\/book\/([^/?#]+)/);
+      return m ? decodeURIComponent(m[1]) : null;
+    },
+
+    // Millie's v4 pages are client-rendered, so the HTML response of a detail
+    // URL contains no publisher data. The public JSON API does, without any
+    // login cookie (covered by the existing *.millie.co.kr host permissions).
+    getDetailFetchSpec(href, bookId) {
+      const rawId = this.getRawBookId(href) ||
+        (bookId ? String(bookId).replace(/^millie:/, "") : null);
+      if (!rawId) return null;
+      return {
+        url: `https://apis.millie.co.kr/v3/content/detail/book/${encodeURIComponent(rawId)}/`,
+        init: { credentials: "omit" },
+        parse: (payload) => this.parseDetailApiResponse(payload)
+      };
+    },
+
+    parseDetailApiResponse(payload) {
+      if (!payload || typeof payload !== "object") return null;
+      const sections = ["book_report", "publisher_review", "author_report", "toc", "ai_content_info"];
+      const text = sections
+        .map((key) => {
+          const v = payload[key];
+          if (typeof v === "string") return v;
+          if (v == null) return "";
+          try {
+            return JSON.stringify(v);
+          } catch {
+            return "";
+          }
+        })
+        .join("\n");
+      // NOTE: is_ai_use refers to Millie's own AI features (AI chat/docent)
+      // and is deliberately NOT used as an AI-authored-book signal.
+      return {
+        ai: this.isAiDetail(text),
+        publisher: typeof payload.publisher === "string" ? payload.publisher.trim() || null : null,
+        source: "api"
+      };
+    },
+
     isAiDetail(text) {
       if (utils.hasGenericAiDisclosure(text)) return true;
       const idx = (text || "").search(/제작\s*방식/);

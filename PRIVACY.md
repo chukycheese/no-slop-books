@@ -10,7 +10,7 @@
 - 본 확장 프로그램은 별도의 개발자 서버를 운영하지 않습니다.
 - 사용자의 검색어, 열람한 도서 목록, 서점 계정 정보, IP 주소, 방문 기록 등 어떠한 개인정보나 이용 기록도 외부 서버로 전송하지 않습니다.
 - Google Analytics 등 제3자 분석 도구, 광고 SDK, 추적 스크립트를 일체 사용하지 않습니다.
-- **서점 페이지와의 통신**: 밀리의서재·교보문고처럼 목록 화면에 AI 제작 표시나 출판사명이 없는 서점에서는 도서 상세 정보를 확인하기 위해 **해당 서점의 상세 페이지를 사용자의 브라우저에서 직접 불러옵니다**(same-origin 요청). 이는 그 서점 사이트와의 직접 통신일 뿐이며, 개발자 서버나 다른 제3자에게는 아무 정보도 전송되지 않습니다. 요청은 이미 열려 있는 서점 도메인 안에서만 이뤄지고, 사용자가 그 서점에 로그인해 있다면 그 요청에 브라우저의 로그인 세션이 함께 쓰일 수 있습니다. 요청 결과는 아래 2항의 로컬 캐시에만 보관됩니다.
+- **서점 페이지와의 통신**: 밀리의서재·교보문고처럼 목록 화면에 AI 제작 표시나 출판사명이 없는 서점에서는 도서 상세 정보를 확인하기 위해 **해당 서점의 상세 정보를 사용자의 브라우저에서 직접 불러옵니다**. 상세 페이지(same-origin 요청)이거나, 그 서점이 공개 상세 API를 제공하는 경우 같은 서점 도메인 안의 공개 API입니다(밀리의서재의 경우 `apis.millie.co.kr` 공개 엔드포인트를 쿠키 없이 호출). 이는 그 서점 사이트와의 직접 통신일 뿐이며, 개발자 서버나 다른 제3자에게는 아무 정보도 전송되지 않습니다. 요청은 이미 열려 있는 서점 도메인 안에서만 이뤄지고, 상세 페이지를 불러오는 경우 사용자가 그 서점에 로그인해 있다면 그 요청에 브라우저의 로그인 세션이 함께 쓰일 수 있습니다(공개 API 호출에는 쿠키를 보내지 않습니다). 요청 결과는 아래 2항의 로컬 캐시에만 보관됩니다.
 
 ### 2. 브라우저 내 저장 데이터
 사용자가 직접 설정한 값과 확장 프로그램이 계산한 값만 브라우저 내부 저장소에 보관됩니다.
@@ -45,7 +45,7 @@
 - NoSlopBooks operates entirely inside your browser and has no developer-operated backend server.
 - No search queries, book views, bookstore credentials, IP addresses, or browsing history are collected or transmitted off your device.
 - No third-party analytics, advertising, or tracking libraries are used.
-- **Communication with bookstore pages**: On stores whose listing pages do not show an AI-production disclosure or publisher name (for example Millie's Library and Kyobo Book Centre), the extension fetches that store's own book detail page directly from your browser (a same-origin request) to read those details. This is direct communication with that bookstore site only — nothing is sent to any developer server or other third party. The request stays within the store domain you already have open, and if you are signed in to that store your browser's existing session may accompany the request. The result is kept only in the local cache described in section 2.
+- **Communication with bookstore pages**: On stores whose listing pages do not show an AI-production disclosure or publisher name (for example Millie's Library and Kyobo Book Centre), the extension fetches book details directly from that store's own website — either the store's book detail page (a same-origin request) or, where the store provides one, its own public detail API on the same bookstore domain (for Millie's Library: the public `apis.millie.co.kr` endpoint, called without cookies). This is direct communication with that bookstore site only — nothing is sent to any developer server or other third party. Requests stay within the store domain you already have open; when a detail page is fetched while you are signed in to that store, your browser's existing session may accompany that request (public API calls never send cookies). The result is kept only in the local cache described in section 2.
 
 ### 2. Data Stored in Your Browser
 Only values you set yourself and values the extension computes are stored in your browser.

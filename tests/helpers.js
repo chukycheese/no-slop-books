@@ -27,9 +27,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * options:
  *   - url: page URL
  *   - html: initial markup
- *   - detailHtmlByUrl: { [href]: html } served by the fetch stub
+ *   - detailHtmlByUrl: { [href]: html | object } served by the fetch stub
+ *     (strings are served as HTML text, objects as JSON)
+ *   - publishers: default blocked publishers list
+ *   - sync: extra initial chrome.storage.sync values
+ *   - local: extra initial chrome.storage.local values (e.g. aiCache)
  */
-async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [] }) {
+async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [], sync = {}, local = {} }) {
   const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
     url,
     pretendToBeVisual: true,
@@ -50,6 +54,8 @@ async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [] }) {
     disabledDefaultPublishers: []
   };
   const localStore = { aiCache: {} };
+  Object.assign(localStore, local);
+  Object.assign(syncStore, sync);
   const listeners = [];
   const writeLogs = { sync: [], local: [] };
 
@@ -77,18 +83,22 @@ async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [] }) {
   };
 
   // --- fetch stub -----------------------------------------------------------
-  window.fetch = async (input) => {
+  const fetchLog = [];
+  const mkResponse = (body) => ({
+    ok: true,
+    json: async () => (typeof body === "string" ? JSON.parse(body) : body),
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body))
+  });
+  window.fetch = async (input, init) => {
     const href = String(input instanceof window.URL ? input.href : input);
+    fetchLog.push({ url: href, credentials: init?.credentials });
     if (href.endsWith("defaults.json")) {
-      return {
-        ok: true,
-        json: async () => ({ publishers })
-      };
+      return mkResponse({ publishers });
     }
     if (href in detailHtmlByUrl) {
-      return { ok: true, text: async () => detailHtmlByUrl[href] };
+      return mkResponse(detailHtmlByUrl[href]);
     }
-    return { ok: false, text: async () => "", json: async () => ({}) };
+    return { ok: false, json: async () => ({}), text: async () => "" };
   };
 
   // --- load extension scripts ----------------------------------------------
@@ -103,6 +113,7 @@ async function boot({ url, html = "", detailHtmlByUrl = {}, publishers = [] }) {
     syncStore,
     localStore,
     writeLogs,
+    fetchLog,
     notifyStorageChange(area, changes) {
       for (const fn of listeners) fn(changes, area);
     }
