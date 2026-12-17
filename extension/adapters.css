@@ -1,0 +1,13 @@
+/* Per-store card fixes for NoSlopBooks (loaded via manifest content_scripts). */
+
+/* Aladin list-type cards (.ss_book_box) carry Aladin's own vertical button
+   column (장바구니/바로구매/보관함) at the top-right corner plus a full-width
+   promo banner along the top edge. The toolbar's default top-right anchor
+   would cover both, so anchor it to the card's empty bottom-right margin
+   instead. Grid-view rows (ul.b-booklist > li) have no such column and keep
+   the default position. !important is required to beat the inline styles set
+   by content.js injectButtons(). */
+.ss_book_box > .nsb-tools {
+  top: auto !important;
+  bottom: 8px !important;
+}

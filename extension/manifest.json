@@ -48,6 +48,9 @@
         "adapters/yes24.js",
         "content.js"
       ],
+      "css": [
+        "adapters.css"
+      ],
       "run_at": "document_idle"
     }
   ],
