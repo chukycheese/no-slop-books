@@ -1,0 +1,12 @@
+{
+  "name": "no-slop-books",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser extension that flags or hides AI-generated books (dev/test harness)",
+  "scripts": {
+    "test": "node --test --test-force-exit tests/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}

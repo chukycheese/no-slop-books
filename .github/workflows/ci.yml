@@ -93,6 +93,11 @@ jobs:
         run: |
           find extension -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
+      - name: Run unit and DOM tests
+        run: |
+          npm ci
+          npm test
+
       - name: Package extension and inspect zip archive
         env:
           DIST_DIR: ${{ runner.temp }}/dist
