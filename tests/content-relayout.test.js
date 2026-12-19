@@ -109,7 +109,7 @@ test("(A안) Swiper slide collapses cleanly on hide and restores its inline styl
   const s2 = document.getElementById("slide-c2");
 
   await waitFor(() => s1.querySelector(":scope > .nsb-tools") && s2.querySelector(":scope > .nsb-tools"), 2000, "toolbars");
-  click(s1.querySelector(".nsb-tools button:nth-child(2)")); // 이 책 숨기기
+  click(s1.querySelector(".nsb-tools button")); // 이 책 숨기기 icon
 
   await waitFor(() => s1.style.display === "none", 2000, "slide hidden");
   assert.equal(s1.style.getPropertyPriority("display"), "important", "display collapses with !important");

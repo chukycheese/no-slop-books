@@ -96,7 +96,7 @@ test("fresh api-sourced cache entries are NOT refetched", async () => {
   );
 });
 
-test("(e2e) blocking a publisher hides all same-publisher books on the new-books list", async () => {
+test("(e2e) hiding 3 books of a publisher via the icon suggests blocking it; blocking keeps others", async () => {
   const books = [
     ["b1", "칼리오페북스"],
     ["b2", "칼리오페북스"],
@@ -121,15 +121,19 @@ test("(e2e) blocking a publisher hides all same-publisher books on the new-books
   const anchors = [...document.querySelectorAll("div.grid > a")];
   await waitFor(() => anchors.every((a) => a.querySelector(":scope > .nsb-tools")), 2000, "toolbars");
 
-  // Click "출판사 숨기기" on the first card (칼리오페북스).
-  const pubBtn = anchors[0].querySelector(".nsb-tools button:nth-child(1)");
-  click(pubBtn);
+  // Hide the three 칼리오페북스 books one by one with the single icon; the
+  // publisher is unknown in the DOM and joins the count via the JSON API.
+  for (const anchor of anchors.slice(0, 3)) {
+    click(anchor.querySelector(".nsb-tools button"));
+    await waitFor(() => anchor.style.display === "none", 2000, "book hidden");
+  }
 
-  await waitFor(
-    () => anchors.filter((a) => a.style.display === "none").length >= 3,
-    3000,
-    "three same-publisher books hidden"
-  );
+  await waitFor(() => document.querySelector(".nsb-suggest-toast"), 3000, "suggestion toast after 3 distinct books");
+  const toast = document.querySelector(".nsb-suggest-toast");
+  assert.match(toast.textContent, /'칼리오페북스' 책을 3권 숨겼습니다/);
+
+  const pubBtn = [...toast.querySelectorAll("button")].find((b) => b.textContent === "출판사 숨기기");
+  click(pubBtn);
   await waitFor(() => syncStore.publishers.includes("칼리오페북스"), 2000, "publisher saved");
   await sleep(120);
 
