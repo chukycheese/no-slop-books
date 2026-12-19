@@ -158,3 +158,62 @@ Korean (ko) — with English (`en`) localization included.
 6. **Expected Review Timeline & Common Questions**:
    - Typical review takes **1–5 business days** for extensions with 5 domain-scoped `host_permissions`.
    - If a reviewer asks why `millie.co.kr` and `kyobobook.co.kr` detail pages are fetched: explain that search listing cards on Millie and Kyobo omit the AI production label (`제작 방식: AI 생성` / `AI(생성형) 활용 제작 도서`), so the extension fetches only the same-site detail URL of visible cards (throttled to at most 5 at a time, and each book is re-checked at most once every 7 days, with the result cached locally until the extension is removed) and never sends any data off-device.
+
+## 자동 배포 (GitHub Actions + Chrome Web Store API v2)
+
+`v*` 태그를 푸시하면 `.github/workflows/release-cws.yml`이 확장을 패키징해 GitHub Release에 ZIP을 첨부하고, Chrome Web Store API v2(`hamzahamidi/publish-to-chrome-web-store@v1`)로 업로드·심의 제출까지 처리한다. `workflow_dispatch`로 수동 실행할 때는 `dry_run`(업로드 없이 점검)과 `publish`(false면 초안 업로드만) 입력을 고를 수 있다.
+
+### 1. 최초 1회 수동 준비
+
+Chrome Web Store API v2는 새 아이템을 만들 수 없으므로 아래는 대시보드에서 한 번만 직접 해야 한다.
+
+1. [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)에서 `v1.1.0` ZIP(`bash scripts/package-extension.sh`로 생성한 `dist/no-slop-books-v1.1.0.zip`)을 직접 업로드해 아이템을 만든다. Google 계정 2단계 인증이 필요하다.
+2. 같은 대시보드에서 **Store listing** 탭과 **Privacy** 탭을 모두 채운다(첫 심의 제출 전에 필요).
+3. 아이템 ID와 퍼블리셔 ID를 확인한다.
+   - `CWS_ITEM_ID`: 대시보드 아이템 상세 URL 끝의 32자리 ID(`.../detail/<ID>`).
+   - `CWS_PUBLISHER_ID`: 대시보드 **Account** 페이지의 Publisher ID.
+4. [Google Cloud Console](https://console.cloud.google.com/)에서 **Chrome Web Store API**를 사용 설정하고, OAuth 클라이언트(예: 데스크톱 앱)를 만들어 **클라이언트 ID**와 **클라이언트 보안 비밀**을 받는다.
+5. `https://www.googleapis.com/auth/chromewebstore` 스코프로 같은 Google 계정의 OAuth 동의를 받아 **refresh token**을 발급한다(Google 문서 [Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api) 절차). OAuth 동의 화면이 **Testing** 상태면 refresh token이 7일 후 만료되므로 **In production**(또는 Internal)으로 전환한다.
+
+### 2. GitHub 저장소 Variables·Secrets 등록
+
+Repository **Settings → Secrets and variables → Actions**에 등록한다. CLI로 하려면:
+
+```bash
+# Repository Variables (민감하지 않은 식별자)
+gh variable set CWS_PUBLISHER_ID --repo chukycheese/no-slop-books --body "<publisher-id>"
+gh variable set CWS_ITEM_ID      --repo chukycheese/no-slop-books --body "<32자리-item-id>"
+
+# Repository Secrets (자격 증명)
+gh secret set CWS_CLIENT_ID     --repo chukycheese/no-slop-books
+gh secret set CWS_CLIENT_SECRET --repo chukycheese/no-slop-books
+gh secret set CWS_REFRESH_TOKEN --repo chukycheese/no-slop-books
+```
+
+| 이름 | 종류 | 값 |
+|------|------|----|
+| `CWS_PUBLISHER_ID` | Variable | 대시보드 Account 페이지의 Publisher ID |
+| `CWS_ITEM_ID` | Variable | 확장 프로그램의 32자리 아이템 ID |
+| `CWS_CLIENT_ID` | Secret | Google OAuth 클라이언트 ID |
+| `CWS_CLIENT_SECRET` | Secret | Google OAuth 클라이언트 보안 비밀 |
+| `CWS_REFRESH_TOKEN` | Secret | `chromewebstore` 스코프 refresh token |
+
+**선택: 배포 보호 환경.** Repository **Settings → Environments**에서 이름이 정확히 `chrome-web-store`인 환경을 만들고, **Deployment branches and tags**를 태그 규칙 `v*`로 제한하거나 **Required reviewers**를 지정하면 publish job이 조건을 만족할 때만(또는 승인 후에만) 실행된다. 환경을 만들지 않아도 워크플로는 그대로 동작한다.
+
+### 3. 이후 릴리스 절차
+
+1. `extension/manifest.json`의 `"version"`을 올린다(예: `1.1.0` → `1.1.1`). `v*` 태그로 실행될 때 태그(`v` 제외)와 매니페스트 버전이 다르면 build job에서 실패한다.
+2. 변경 사항을 커밋해 `main`에 머지한다.
+3. 태그를 만들고 푸시한다.
+
+```bash
+git tag v1.1.1
+git push origin v1.1.1
+```
+
+4. **Actions → Release to Chrome Web Store**가 자동 실행된다.
+   - `build` job: `npm ci`·`npm test` → 태그-매니페스트 버전 일치 확인 → `scripts/package-extension.sh` 패키징 → ZIP 아티팩트 업로드 → `v*` 태그 푸시일 때 GitHub Release에 ZIP 첨부.
+   - `publish` job(`chrome-web-store` 환경): ZIP 아티팩트 다운로드 → Chrome Web Store API v2로 업로드 및 심의 제출.
+5. 첫 실행은 **Actions → Release to Chrome Web Store → Run workflow**에서 `dry_run`을 `true`로 두어 업로드 없이 ZIP·자격 증명·스토어 상태만 먼저 확인할 수 있다. `publish`를 `false`로 두면 심의 제출 없이 초안 업로드만 한다.
+
+> 참고: 같은 버전이 이미 스토어에 있거나 심의 중이면 API가 거부하므로 반드시 더 높은 버전으로 태그를 만든다. 스토어 상태가 바뀌는 도중에는 대시보드나 다른 워크플로가 같은 아이템에 동시에 업로드하지 않도록 한다.
