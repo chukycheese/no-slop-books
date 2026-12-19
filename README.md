@@ -1,4 +1,4 @@
-# NoSlopBooks (`v1.0.0`)
+# NoSlopBooks (`v1.1.0`)
 
 밀리의서재, 교보문고, 리디(리디북스·리디셀렉트), 알라딘, YES24에서 AI 생성 도서(일명 AI 슬롭/딸깍 도서)와 차단한 출판사의 책을 자동으로 숨기거나 흐리게 표시하는 Chrome Manifest V3 확장 프로그램입니다.
 
@@ -15,7 +15,7 @@
 ## 주요 기능
 
 - **사유별 숨김 처리**: 수동 숨김 · 카드 AI 표시 · 출판사 차단 · 키워드/저자 · 상세 페이지 공식 AI 제작 표시
-- **카드 위 빠른 제어**: 각 도서 카드 우측 상단에 `출판사 숨기기`, `이 책 숨기기` 버튼 제공
+- **카드 위 빠른 제어**: 각 도서 카드 우측 상단의 눈 아이콘으로 책을 바로 숨기고, 하단 알림에서 실행 취소할 수 있습니다. 출판사 차단은 책 상세 페이지의 버튼과 '이 출판사 책을 모두 숨길까요?' 알림에서 할 수 있습니다.
 - **검증된 기본 차단 출판사**: 공개 서점 AI 제작 표시 데이터 기반으로 검증된 기본 목록을 포함하며([data/README.md](data/README.md)), 팝업에서 개별 출판사를 **허용/복원**할 수 있습니다.
 - **차단 목록 공유**: 팝업에서 차단 목록을 JSON(`no-slop-books-blocklist.json`)으로 내보내거나 가져와 병합할 수 있습니다.
 - **오탐 최소화**: ChatGPT 등 AI 주제를 다룬 인간 저자 도서를 가리지 않도록 기본 키워드와 출판사 정확 일치 기준을 적용합니다.
@@ -63,7 +63,7 @@ chmod +x scripts/package-extension.sh
 bash scripts/package-extension.sh
 ```
 
-`dist/no-slop-books-v1.0.0.zip`이 생성됩니다. 스토어 등록 문구·권한 사유·체크리스트는 [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md), 개인정보처리방침은 [PRIVACY.md](PRIVACY.md) 및 [docs/privacy.html](docs/privacy.html)을 참고하세요.
+`dist/no-slop-books-v1.1.0.zip`이 생성됩니다. 스토어 등록 문구·권한 사유·체크리스트는 [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md), 개인정보처리방침은 [PRIVACY.md](PRIVACY.md) 및 [docs/privacy.html](docs/privacy.html)을 참고하세요.
 
 ## 후원 (선택)
 

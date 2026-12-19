@@ -288,6 +288,70 @@ test("counts accumulate across bookstores (seeded kyobo + millie hides)", async 
   assert.match(document.querySelector(".nsb-suggest-toast").textContent, /'민음사' 책을 3권 숨겼습니다/);
 });
 
+test("a publisher that is already blocked never triggers the suggestion (CKCZ-244)", async () => {
+  const books = [
+    ["b1", "민음사"], ["b2", "민음사"], ["b3", "민음사"],
+    ["b4", "칼리오페북스"], ["b5", "칼리오페북스"], ["b6", "칼리오페북스"]
+  ];
+  const { document } = await boot({
+    url: LIST_URL,
+    html: gridHtml(books, { withPublisher: true }),
+    sync: { publishers: ["민음사"] }
+  });
+  await settle(150);
+  const anchors = [...document.querySelectorAll("div.grid > a")];
+  await waitFor(() => anchors.every((a) => a.querySelector(":scope > .nsb-tools")), 2000, "toolbars");
+  // 민음사 cards are hidden by the pre-blocked publisher; hiding their books
+  // again is expected behaviour and must not ask to block them.
+  for (const anchor of anchors.slice(0, 3)) {
+    click(anchor.querySelector(".nsb-tools button"));
+    await waitFor(() => document.querySelector(".nsb-undo-toast"), 2000, "undo toast");
+  }
+  await sleep(400);
+  assert.equal(document.querySelector(".nsb-suggest-toast"), null, "blocked publisher stays quiet");
+
+  // Control: an unblocked publisher still suggests at 3 distinct books.
+  for (const anchor of anchors.slice(3, 6)) {
+    await clickHideAndWait(anchor, document);
+  }
+  await waitFor(() => document.querySelector(".nsb-suggest-toast"), 2000, "unblocked publisher suggests");
+  assert.match(document.querySelector(".nsb-suggest-toast").textContent, /'칼리오페북스' 책을 3권/);
+});
+
+test("undo re-evaluates the card at once when a rule now matches it (CKCZ-245)", async () => {
+  const books = [["r1", "민음사"], ["r2", "민음사"], ["r3", "민음사"]];
+  const { document } = await boot({ url: LIST_URL, html: gridHtml(books, { withPublisher: true }) });
+  await settle(150);
+  const anchors = [...document.querySelectorAll("div.grid > a")];
+  await waitFor(() => anchors.every((a) => a.querySelector(":scope > .nsb-tools")), 2000, "toolbars");
+
+  for (const anchor of anchors) {
+    await clickHideAndWait(anchor, document);
+  }
+  await waitFor(() => document.querySelector(".nsb-suggest-toast"), 2000, "suggestion shown");
+
+  // Block the publisher while the manual hides are still undoable.
+  const pubBtn = suggestToastButtons(document).find((b) => b.textContent === "출판사 숨기기");
+  click(pubBtn);
+  await waitFor(() => !document.querySelector(".nsb-suggest-toast"), 2000, "suggestion applied");
+  // Let the scan scheduled by the toast's own DOM mutations flush, so the
+  // re-hide we observe below can only come from the undo itself.
+  await sleep(500);
+
+  // Undo the last hide: the card matches the fresh publisher rule, so it
+  // must be re-hidden in the same batch instead of flashing visible until
+  // the MutationObserver scan (350ms) re-applies the rule.
+  click(document.querySelector(".nsb-undo-toast .nsb-toast-btn"));
+  await waitFor(
+    () => anchors[2].dataset.nsbHidden === "publisher" && anchors[2].style.display === "none",
+    200,
+    "re-hidden immediately"
+  );
+  await sleep(600);
+  assert.equal(anchors[2].dataset.nsbHidden, "publisher", "rule reason sticks after the delayed scan");
+  assert.equal(anchors[2].style.display, "none", "card stays hidden");
+});
+
 test("detail page keeps the publisher button and gains no regression; slides use the icon", async () => {
   const slide = (id, title) => `
     <div class="swiper-slide">

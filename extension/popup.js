@@ -103,7 +103,29 @@ async function refreshLists() {
   });
 }
 
+function renderVersion() {
+  try {
+    $("versionBadge").textContent = `v${chrome.runtime.getManifest().version}`;
+  } catch {
+    $("versionBadge").textContent = "";
+  }
+}
+
+const SYNC_WARN_KEY = "syncWriteFailedAt";
+
+async function refreshSyncWarning() {
+  const local = await chrome.storage.local.get({ [SYNC_WARN_KEY]: 0 });
+  $("syncWarn").style.display = local[SYNC_WARN_KEY] ? "block" : "none";
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(SYNC_WARN_KEY in changes)) return;
+  void refreshSyncWarning();
+});
+
 async function initPopup() {
+  renderVersion();
+  await refreshSyncWarning();
   const items = await chrome.storage.sync.get({
     enabled: true,
     mode: "hide",
@@ -156,7 +178,7 @@ $("exportList").addEventListener("click", async () => {
   });
   const data = {
     app: "no-slop-books",
-    version: "1.0.0",
+    version: chrome.runtime.getManifest().version,
     exportedAt: new Date().toISOString(),
     publishers: items.publishers || [],
     hiddenBooks: items.hiddenBooks || [],
@@ -182,18 +204,25 @@ $("importFile").addEventListener("change", (ev) => {
       const pubs = Array.isArray(data.publishers) ? data.publishers.map((s) => String(s).trim()).filter(Boolean) : [];
       const books = Array.isArray(data.hiddenBooks) ? data.hiddenBooks.map(String) : [];
       const authors = Array.isArray(data.authors) ? data.authors.map((s) => String(s).trim()).filter(Boolean) : [];
-      if (!pubs.length && !books.length && !authors.length) {
+      // Same normalisation content.js applies when it loads this list.
+      const allowedDefaults = Array.isArray(data.disabledDefaultPublishers)
+        ? data.disabledDefaultPublishers.map(normalise).filter(Boolean)
+        : [];
+      if (!pubs.length && !books.length && !authors.length && !allowedDefaults.length) {
         $("importMsg").textContent = "가져올 항목이 없습니다. NoSlopBooks 차단 목록 파일인지 확인하세요.";
         return;
       }
-      const cur = await chrome.storage.sync.get({ publishers: [], hiddenBooks: [], authors: [] });
+      const cur = await chrome.storage.sync.get({
+        publishers: [], hiddenBooks: [], authors: [], disabledDefaultPublishers: []
+      });
       const merge = (a, b) => [...new Set([...(a || []), ...b])];
       await chrome.storage.sync.set({
         publishers: merge(cur.publishers, pubs),
         hiddenBooks: merge(cur.hiddenBooks, books),
-        authors: merge(cur.authors, authors)
+        authors: merge(cur.authors, authors),
+        disabledDefaultPublishers: merge(cur.disabledDefaultPublishers, allowedDefaults)
       });
-      $("importMsg").textContent = `가져오기 완료: 출판사 ${pubs.length}개, 숨긴 책 ${books.length}개, 저자 ${authors.length}개가 병합되었습니다.`;
+      $("importMsg").textContent = `가져오기 완료: 출판사 ${pubs.length}개, 숨긴 책 ${books.length}개, 저자 ${authors.length}개, 허용한 기본 출판사 ${allowedDefaults.length}개가 병합되었습니다.`;
       await refreshLists();
     } catch {
       $("importMsg").textContent = "파일을 읽을 수 없습니다. JSON 형식의 차단 목록 파일인지 확인하세요.";

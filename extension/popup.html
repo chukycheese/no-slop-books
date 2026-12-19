@@ -46,6 +46,17 @@
     color: var(--muted);
     margin: 2px 0 0;
   }
+  .warn {
+    display: none;
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border: 1px solid #FCD34D;
+    border-radius: 8px;
+    background: #FFFBEB;
+    color: #92400E;
+    font-size: 12px;
+    line-height: 1.45;
+  }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -136,10 +147,15 @@
   <div class="header">
     <img src="icons/icon32.png" alt="NoSlopBooks">
     <div>
-      <h1>NoSlopBooks <span class="badge">v1.0.0</span></h1>
+      <h1>NoSlopBooks <span class="badge" id="versionBadge"></span></h1>
       <p class="stores">밀리 · 교보문고 · 리디 · 알라딘 · YES24</p>
     </div>
   </div>
+
+  <p class="warn" id="syncWarn" role="alert">
+    ⚠️ Chrome 동기화 저장소 한도를 초과해 최근에 숨긴 일부 책이 저장되지 않았습니다.
+    오래된 숨긴 책부터 자동으로 정리되며(최근 300권 유지), 목록을 정리하면 다시 저장됩니다.
+  </p>
 
   <div class="card">
     <div class="row between">
@@ -155,7 +171,7 @@
 
   <div class="card">
     <div class="row between" style="margin-bottom:6px">
-      <h2 style="margin:0">현재 페이지에서 숨긴 책</h2>
+      <h2 style="margin:0">이 탭에서 숨긴 책 <span class="hint">(페이지 이동·재검사 시 초기화)</span></h2>
       <button id="reset" class="mini" type="button">초기화</button>
     </div>
     <div class="counts">
@@ -175,13 +191,13 @@
   <div class="card">
     <h2>직접 차단한 출판사</h2>
     <ul class="list" id="blockedPublishers"></ul>
-    <p class="empty" id="noBlocked">책 카드의 “출판사 숨기기” 버튼으로 추가할 수 있습니다.</p>
+    <p class="empty" id="noBlocked">책 상세 페이지의 “출판사 숨기기” 버튼이나 “출판사 책 모두 숨기기” 알림에서 추가할 수 있습니다.</p>
   </div>
 
   <div class="card">
     <h2>직접 숨긴 책</h2>
     <ul class="list" id="hiddenBooks"></ul>
-    <p class="empty" id="noHidden">책 카드의 “이 책 숨기기” 버튼으로 추가할 수 있습니다.</p>
+    <p class="empty" id="noHidden">책 카드의 눈 아이콘으로 숨기면 추가되며, 최근 300권까지 저장됩니다.</p>
   </div>
 
   <div class="card">
