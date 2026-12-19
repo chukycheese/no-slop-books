@@ -14,7 +14,8 @@
   // Gift/event/culture paths are promotions even when they embed /detail/.
   const NON_BOOK_PATH_RE = /\/(?:gift|event|culture)\//i;
   const BOOK_PATH_RE = /\/detail\/[A-Za-z0-9_-]+|\/dig\/epd\/(?:ebook|sam)\/[A-Za-z0-9_-]+/i;
-  const DATE_LIKE_RE = /^\d{4}[.\-]\d{1,2}[.\-]\d{1,2}/;
+  // "2026.01.01" and "2026년 12월 22일" both end meta lines.
+  const DATE_LIKE_RE = /^(?:\d{4}[.\-]\d{1,2}[.\-]\d{1,2}|\d{4}\s*년\s*\d{1,2}\s*월)/;
   const PRICE_LIKE_RE = /^(?:[\d,]+\s*원?|무료)$/;
 
   function currentHost() {
@@ -204,10 +205,20 @@
     },
 
     getCardPublisher(card) {
-      const anchorPub = card.querySelector(".prod_publish a.text")?.textContent?.trim();
-      if (anchorPub) return anchorPub;
+      if (!card || card.nodeType !== 1) return null;
+      // 1. Explicit publisher markup always beats any text heuristic: the
+      //    search rows' .prod_publish link and pbcmCode publisher-search
+      //    links (Tailwind cards, detail body).
+      const explicit = findExplicitPublisher(card);
+      if (explicit) return explicit;
+      // 2. Search-style .prod_publish wrapper text ("시프트 · 2026년 07월 30일").
       const wrapText = card.querySelector(".prod_publish")?.textContent?.trim() || "";
-      const metaText = wrapText || findMetaLineText(card);
+      if (wrapText) {
+        const parsed = publisherFromMetaLine(utils.normalise(wrapText));
+        if (parsed) return parsed;
+      }
+      // 3. Tailwind meta-line fallback ("이호정 · 리코멘드"), title/price-safe.
+      const metaText = findMetaLineText(card);
       if (!metaText) return null;
       return publisherFromMetaLine(metaText);
     },
@@ -235,9 +246,12 @@
       );
     },
 
-    // Publisher row on the product detail body: the leaf element whose exact
-    // text is the "출판사" label plus the value rendered next to it.
+    // Publisher row on the product detail body. Live Next.js pages render
+    // #publisher-info (pbcmCode publisher link + date, no "출판사" label);
+    // legacy pages keep the "출판사" label row, handled below.
     findDetailPublisherRow() {
+      const fromInfo = publisherInfoRow();
+      if (fromInfo) return fromInfo;
       for (const el of document.querySelectorAll("body *")) {
         if (el.children.length > 0) continue;
         if (el.closest("header, nav, footer")) continue;
@@ -299,6 +313,24 @@
     }
   });
 
+  // Anchors/elements that point at the publisher by construction: the search
+  // rows' .prod_publish link and pbcmCode publisher-search links on Tailwind
+  // cards and the detail body. They always beat the "·" text heuristic.
+  const EXPLICIT_PUB_SELECTOR = [
+    ".prod_publish a.text",
+    'a[href*="pbcmCode="]',
+    '[onclick*="pbcm"]'
+  ].join(", ");
+
+  function findExplicitPublisher(card) {
+    for (const el of card.querySelectorAll(EXPLICIT_PUB_SELECTOR)) {
+      if (el.tagName === "A" && isProductAnchor(el)) continue;
+      const txt = (el.textContent || "").trim().split("\n")[0].trim();
+      if (txt && txt.length <= 60 && txt !== "출판사") return txt;
+    }
+    return null;
+  }
+
   // "저자 · 출판사 · 발행일" meta parsing shared by Tailwind cards that render
   // the meta line as plain text instead of .prod_publish markup.
   function publisherFromMetaLine(metaText) {
@@ -313,11 +345,61 @@
     return pub && pub.length <= 60 ? pub : null;
   }
 
+  // The detail body's #publisher-info row: pbcmCode publisher link plus the
+  // publication date ("일레븐 · 2026년 12월 22일"). The .nsb-detail-tools
+  // control mounts inside this flex row.
+  function publisherInfoRow() {
+    const info = document.getElementById("publisher-info");
+    if (!info) return null;
+    if (info.closest("header, nav, footer")) return null;
+    if (info.closest(".swiper-slide, li.prod_item, .nsb-tools, .nsb-detail-tools")) return null;
+    let publisher = null;
+    const link = info.querySelector('a[href*="pbcmCode="]') || info.querySelector("a");
+    if (link && !isProductAnchor(link)) {
+      const txt = (link.textContent || "").trim().split("\n")[0].trim();
+      if (txt && txt.length <= 60 && txt !== "출판사") publisher = txt;
+    }
+    if (!publisher) publisher = publisherFromMetaLine(utils.normalise(info.textContent || ""));
+    if (!publisher || publisher === "출판사") return null;
+    return { row: info, publisher, label: link || info };
+  }
+
+  // Titles, badges, prices and form controls never hold the meta line, and
+  // neither does anything that is or wraps a product (book) link: Tailwind
+  // titles themselves are full of dots ("챗GPT · 제미나이 · 클로드까지 ...").
+  const NON_META_SEL = ".prod_name, .prod_title, .prod_name_group, input, button, select, textarea, label";
+
+  function titleTextsOf(card, anchorHost) {
+    const titles = new Set();
+    for (const a of card.querySelectorAll("a[href]")) {
+      if (!isProductAnchor(a, anchorHost)) continue;
+      const t = utils.normalise(a.textContent || "");
+      if (t) titles.add(t);
+    }
+    for (const img of card.querySelectorAll("img[alt]")) {
+      const t = utils.normalise(img.getAttribute("alt") || "");
+      if (t) titles.add(t);
+    }
+    return titles;
+  }
+
+  function isMetaLineCandidate(el, anchorHost, titles) {
+    if (el.closest(NON_META_SEL)) return false;
+    if (el.querySelector("input, button, select, textarea")) return false;
+    if (el.tagName === "A" && isProductAnchor(el, anchorHost)) return false;
+    for (const a of el.querySelectorAll("a[href]")) {
+      if (isProductAnchor(a, anchorHost)) return false;
+    }
+    return !titles.has(utils.normalise(el.textContent || ""));
+  }
+
   // Bestseller/Tailwind rows render "강다은 · 부키 · 2026.01.01" as plain
   // text. Take the deepest short element holding the "·" separator line,
   // preferring full "저자 · 출판사 · 발행일" lines (date-like last part) over
   // stray separators in titles or prices.
   function findMetaLineText(card) {
+    const anchorHost = currentHost();
+    const titles = titleTextsOf(card, anchorHost);
     let withDate = null;
     let fallback = null;
     for (const el of card.querySelectorAll("*")) {
@@ -325,8 +407,10 @@
       if (!text || text.length > 120) continue;
       const parts = text.split("·").map((s) => s.trim()).filter(Boolean);
       if (parts.length < 2) continue;
-      // Price/discount separators ("15,000원 · 13,900원") are not meta lines.
-      if (parts.every((p) => PRICE_LIKE_RE.test(p))) continue;
+      // Price/discount separators ("15,000원 · 13,900원", "저자 · 15,000원")
+      // are not meta lines.
+      if (parts.some((p) => PRICE_LIKE_RE.test(p))) continue;
+      if (!isMetaLineCandidate(el, anchorHost, titles)) continue;
       if (DATE_LIKE_RE.test(parts[parts.length - 1])) {
         if (!withDate || withDate.contains(el)) withDate = el;
       } else if (!fallback || fallback.contains(el)) {

@@ -328,3 +328,137 @@ test("(kyobo) detail page: carousel slide of the current book is never hideable"
   assert.notEqual(slide.style.display, "none", "current-book slide must not be hidden");
   assert.equal(slide.querySelector(".nsb-tools"), null, "current-book slide gets no toolbar");
 });
+
+// ---------------------------------------------------------------------------
+// Live-QA regressions (Dec 2026): middledot titles vs real publishers
+// ---------------------------------------------------------------------------
+
+test("(qa) search card: '.prod_publish a.text' beats '·' in the title (시프트, not 제미나이)", () => {
+  const w = loadKyobo(
+    `<li class="prod_item">
+       <div class="prod_area">
+         <a class="prod_info" href="https://product.kyobobook.co.kr/detail/S000220363675">
+           <img src="${COVER}" alt="[국내도서] 챗GPT · 제미나이 · 클로드까지 모두를 위한 AI">
+         </a>
+         <div class="prod_name_group">
+           <a class="prod_link" href="https://product.kyobobook.co.kr/detail/S000220363675">[국내도서] 챗GPT · 제미나이 · 클로드까지 모두를 위한 AI</a>
+         </div>
+         <div class="prod_publish">
+           <a href="javascript:void(0);" class="text" onclick="goClickSearchPage('pbcm',&quot;PB50658&quot;,&quot;시프트&quot;);">시프트</a>
+           <span class="gap">·</span>
+           <span class="date">2026년 07월 30일</span>
+         </div>
+       </div>
+     </li>`,
+    { host: "search.kyobobook.co.kr", pathname: "/search" }
+  );
+  const cards = w.adapter.findCards(w.document);
+  assert.equal(cards.length, 1);
+  assert.equal(w.adapter.getCardPublisher(cards[0]), "시프트", "explicit .prod_publish link wins over title tokens");
+});
+
+test("(qa) category card: '·' title link excluded, meta span wins (리코멘드, not 클로드)", () => {
+  const w = loadKyobo(
+    `<div class="min-w-0 flex-[0_0_100%]">
+       <div class="flex gap-4">
+         <a href="/detail/S000222184648"><img src="${COVER}" alt="챗GPT·클로드·제미나이 다 잘함"></a>
+         <div class="info">
+           <a class="line-clamp-2" href="/detail/S000222184648">챗GPT·클로드·제미나이 다 잘함</a>
+           <span class="line-clamp-1 text-gray-800">이호정 · 리코멘드</span>
+         </div>
+       </div>
+     </div>`,
+    { host: "store.kyobobook.co.kr", pathname: "/category/domestic/33/home" }
+  );
+  const cards = w.adapter.findCards(w.document);
+  assert.equal(cards.length, 1);
+  assert.equal(w.adapter.getCardPublisher(cards[0]), "리코멘드", "meta span is the publisher, title anchor never parsed");
+});
+
+test("(qa) detail recommendation cards: title dots never yield a publisher (null)", () => {
+  const slides = `
+    <div class="swiper-slide">
+      <a href="/detail/S000220363675"><img src="${COVER}" alt="챗GPT · 제미나이 · 클로드까지 모두를 위한 AI"></a>
+      <span>국내도서&gt;컴퓨터/모바일</span>
+      <a class="line-clamp-2" href="/detail/S000220363675">챗GPT · 제미나이 · 클로드까지 모두를 위한 AI</a>
+      <div class="flex"><span>지현이(디지털거북이)</span><span>·</span><span>15,000원</span></div>
+    </div>
+    <div class="swiper-slide">
+      <a href="/detail/S000219435699"><img src="${COVER}" alt="제미나이로 구글·이미지·영상·자동화 진짜 잘함"></a>
+      <a class="line-clamp-2" href="/detail/S000219435699">제미나이로 구글·이미지·영상·자동화 진짜 잘함</a>
+      <span>이호정</span>
+    </div>`;
+  const w = loadKyobo(
+    `<div class="swiper-wrapper">${slides}</div>`,
+    { host: "product.kyobobook.co.kr", pathname: "/detail/S000000833256" }
+  );
+  const cards = w.adapter.findCards(w.document);
+  assert.equal(cards.length, 2);
+  assert.equal(w.adapter.getCardPublisher(cards[0]), null, "no publisher in card → null, not a title token");
+  assert.equal(w.adapter.getCardPublisher(cards[1]), null, "author-only cards stay null");
+});
+
+test("(qa) detail #publisher-info: publisher + controls host from the pbcmCode link", () => {
+  const w = loadKyobo(
+    `<main>
+       <h1>챗GPT · 제미나이 · 클로드까지 모두를 위한 AI</h1>
+       <div class="flex w-full flex-col gap-2">
+         <div id="author-info" class="fz-14 flex w-full flex-col gap-1 font-medium">지현이(디지털거북이)</div>
+         <div id="publisher-info" class="fz-14 flex flex-wrap items-center gap-1 text-gray-800">
+           <a draggable="false" class="shrink-0 break-keep whitespace-nowrap" aria-disabled="false"
+              href="https://search.kyobobook.co.kr/search?keyword=%EC%9D%BC%EB%A0%88%EB%B8%90&amp;pbcmCode=PB52590">일레븐</a>
+           <span class="shrink-0">·</span>
+           <span class="shrink-0 whitespace-nowrap">2026년 12월 22일</span>
+         </div>
+       </div>
+     </main>`,
+    { host: "product.kyobobook.co.kr", pathname: "/detail/S000222027854" }
+  );
+  assert.equal(w.adapter.isDetailPage(), true);
+  assert.equal(w.adapter.getDetailBodyPublisher(), "일레븐", "pbcmCode link text is the publisher");
+  assert.equal(w.adapter.getDetailControlsHost(), w.document.getElementById("publisher-info"));
+});
+
+test("(qa) detail #publisher-info: falls back to meta-line parse when the link is missing", () => {
+  const w = loadKyobo(
+    `<main><div id="publisher-info"><span>정보문화사</span><span>·</span><span>2025년 03월 14일</span></div></main>`,
+    { host: "product.kyobobook.co.kr", pathname: "/detail/S000000833256" }
+  );
+  assert.equal(w.adapter.getDetailBodyPublisher(), "정보문화사");
+  assert.equal(w.adapter.getDetailControlsHost(), w.document.getElementById("publisher-info"));
+});
+
+test("(qa) detail page boots .nsb-detail-tools inside #publisher-info (no legacy 출판사 row)", async () => {
+  const { document } = await boot({
+    url: "https://product.kyobobook.co.kr/detail/S000222027854",
+    html: `
+      <main>
+        <h1>챗GPT · 제미나이 · 클로드까지 모두를 위한 AI</h1>
+        <div class="flex w-full flex-col gap-2">
+          <div id="author-info" class="fz-14 flex w-full flex-col gap-1 font-medium">지현이(디지털거북이)</div>
+          <div id="publisher-info" class="fz-14 flex flex-wrap items-center gap-1 text-gray-800">
+            <a draggable="false" class="shrink-0 break-keep whitespace-nowrap" aria-disabled="false"
+               href="https://search.kyobobook.co.kr/search?keyword=%EC%9D%BC%EB%A0%88%EB%B8%90&amp;pbcmCode=PB52590">일레븐</a>
+            <span class="shrink-0">·</span>
+            <span class="shrink-0 whitespace-nowrap">2026년 12월 22일</span>
+          </div>
+        </div>
+      </main>
+      <section class="recommend">
+        <div class="swiper-wrapper">
+          <div class="swiper-slide">
+            <a href="/detail/S000000833256"><img src="${COVER}" alt="정보문화사 책의 긴 제목 텍스트"></a>
+            <a href="/detail/S000000833256">정보문화사 출간 추천 책의 아주 긴 제목</a>
+          </div>
+        </div>
+      </section>`,
+    adapters: ["adapters/kyobo.js"]
+  });
+  await waitFor(() => document.querySelector(".nsb-detail-tools"), 2000, "detail panel on #publisher-info");
+  const info = document.getElementById("publisher-info");
+  const panel = info.querySelector(":scope > .nsb-detail-tools");
+  assert.ok(panel, "panel mounts inside #publisher-info");
+  assert.match(panel.querySelector("span").textContent, /출판사: 일레븐/);
+  const slide = document.querySelector(".recommend .swiper-slide");
+  await waitFor(() => slide.querySelector(":scope > .nsb-tools"), 2000, "recommend slide still gets a toolbar");
+});
