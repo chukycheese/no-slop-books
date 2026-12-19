@@ -27,7 +27,8 @@
     authors: [],
     publishers: [],
     hiddenBooks: [],
-    disabledDefaultPublishers: []
+    disabledDefaultPublishers: [],
+    suggestionState: {}
   };
 
   let aiCache = {};
@@ -120,7 +121,8 @@
         authors: [],
         publishers: [],
         hiddenBooks: [],
-        disabledDefaultPublishers: []
+        disabledDefaultPublishers: [],
+        publisherSuggestionState: {}
       });
       settings = {
         enabled: items.enabled !== false,
@@ -130,7 +132,11 @@
         authors: (items.authors || []).map(normalise).filter(Boolean),
         publishers: (items.publishers || []).map(normalise).filter(Boolean),
         hiddenBooks: (items.hiddenBooks || []).map(String),
-        disabledDefaultPublishers: (items.disabledDefaultPublishers || []).map(normalise).filter(Boolean)
+        disabledDefaultPublishers: (items.disabledDefaultPublishers || []).map(normalise).filter(Boolean),
+        suggestionState:
+          items.publisherSuggestionState && typeof items.publisherSuggestionState === "object"
+            ? items.publisherSuggestionState
+            : {}
       };
       const local = await chrome.storage.local.get({ aiCache: {} });
       aiCache = local.aiCache || {};
@@ -262,7 +268,19 @@
     }
   }
 
-  const NARROW_CARD_MAX_PX = 150;
+  // Compact one-click hide icon for listing/grid/carousel cards. The
+  // publisher-level controls stay on the detail page (.nsb-detail-tools) and
+  // in the "hide 3 books" suggestion toast.
+  const ICON_BUTTON_SIZE = 26;
+  const HIDE_ICON_SVG =
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f8fafc" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' +
+    'style="pointer-events:none">' +
+    '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>' +
+    '<path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>' +
+    '<path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>' +
+    '<line x1="1" y1="1" x2="23" y2="23"></line>' +
+    "</svg>";
 
   function injectButtons(card) {
     if (!card || card.dataset.nsbTools) return;
@@ -270,39 +288,12 @@
     scheduleDomMutation(() => {
       if (!card.isConnected || card.querySelector(":scope > .nsb-tools")) return;
       if (getComputedStyle(card).position === "static") card.style.position = "relative";
+      injectToastStyles();
       const bar = document.createElement("div");
       bar.className = "nsb-tools";
       bar.style.cssText = "position:absolute;top:6px;right:6px;z-index:9999;display:flex;gap:4px;";
 
-      const mkBtn = (label, title) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = label;
-        b.title = title;
-        b.style.cssText =
-          "font-size:11px;line-height:1.4;padding:2px 7px;border:1px solid #cbd5e1;" +
-          "border-radius:10px;background:rgba(255,255,255,0.94);color:#1b2a4a;" +
-          "cursor:pointer;font-family:system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08);";
-        b.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-        });
-        b.addEventListener("mousedown", (ev) => ev.stopPropagation());
-        return b;
-      };
-
-      // Narrow covers (e.g. ~100px Millie covers): stack the buttons vertically
-      // and compact them so the bar neither overlaps itself nor overflows.
-      let width = 0;
-      try {
-        width = card.getBoundingClientRect().width;
-      } catch {}
-      if (width > 0 && width < NARROW_CARD_MAX_PX) {
-        bar.style.flexDirection = "column";
-        bar.style.alignItems = "flex-end";
-        bar.style.gap = "3px";
-        bar.dataset.nsbNarrow = "1";
-      } else if (adapter.getToolbarPlacement) {
+      if (adapter.getToolbarPlacement) {
         // Adapter-specific placement: e.g. Kyobo wide list rows keep their own
         // 관심 등록/찜하기/장바구니 buttons in the top-right corner, so the
         // toolbar moves to the empty bottom-right corner instead.
@@ -315,25 +306,26 @@
         }
       }
 
-      const pubBtn = mkBtn("출판사 숨기기", "이 출판사의 책을 모두 숨깁니다");
-      pubBtn.addEventListener("click", async () => {
-        await blockPublisherForCard(card, pubBtn);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "nsb-hide-icon";
+      btn.title = "이 책 숨기기";
+      btn.setAttribute("aria-label", "이 책 숨기기");
+      // Translucent disc that stays legible over any cover; hover emphasis
+      // (and focus ring) come from the injected <style> block below.
+      btn.style.cssText =
+        `width:${ICON_BUTTON_SIZE}px;height:${ICON_BUTTON_SIZE}px;padding:0;border:none;border-radius:50%;` +
+        "background:rgba(15,23,42,0.55);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;" +
+        "box-shadow:0 1px 3px rgba(0,0,0,.28);line-height:0;";
+      btn.innerHTML = HIDE_ICON_SVG;
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        void hideBookWithFeedback(card);
       });
+      btn.addEventListener("mousedown", (ev) => ev.stopPropagation());
 
-      const bookBtn = mkBtn("이 책 숨기기", "이 책만 숨깁니다");
-      bookBtn.addEventListener("click", async () => {
-        await hideBook(card);
-      });
-
-      if (bar.dataset.nsbNarrow) {
-        for (const b of [pubBtn, bookBtn]) {
-          b.style.fontSize = "10px";
-          b.style.padding = "1px 5px";
-        }
-      }
-
-      bar.appendChild(pubBtn);
-      bar.appendChild(bookBtn);
+      bar.appendChild(btn);
       card.appendChild(bar);
     });
   }
@@ -495,14 +487,12 @@
     return result?.publisher || null;
   }
 
-  async function blockPublisherForCard(card, btn) {
-    const publisher = await resolvePublisherForCard(card);
-    if (!publisher) {
-      btn.textContent = "출판사 확인 불가";
-      await hideBook(card);
-      return;
-    }
+  // Shared core for every publisher-block entry point (suggestion toast,
+  // detail page panel). Adds the normalised name, persists, then sweeps the
+  // page and prioritises detail lookups for the rest.
+  async function blockPublisherName(publisher) {
     const name = normalise(publisher);
+    if (!name) return;
     const list = settings.publishers.includes(name)
       ? settings.publishers
       : [...settings.publishers, name];
@@ -564,6 +554,294 @@
       } catch {}
     }
     hideCard(card, "manual");
+  }
+
+  // Icon-button hide flow: hide immediately, count the book under its
+  // publisher (async lookup if the card carries none), then offer undo.
+  async function hideBookWithFeedback(card) {
+    const bookId = getCardBookId(card);
+    await hideBook(card);
+    trackHiddenBookPublisher(card, bookId);
+    showUndoToast(card, bookId);
+  }
+
+  function undoManualHide() {
+    const entry = undoToast;
+    if (!entry) return;
+    dismissUndoToast();
+    const { card, bookId } = entry;
+    if (bookId && settings.hiddenBooks.includes(bookId)) {
+      settings.hiddenBooks = settings.hiddenBooks.filter((id) => id !== bookId);
+      try {
+        void chrome.storage.sync.set({ hiddenBooks: settings.hiddenBooks });
+      } catch {}
+    }
+    const norm = forgetHiddenBookPublisher(bookId);
+    // Only lift a hide we own: a card swept by a publisher/keyword rule keeps
+    // its own state (a later scan re-applies it anyway).
+    if (card && card.dataset.nsbHidden === "manual") unhideCard(card);
+    // If the undo drops the publisher below the suggestion threshold, the
+    // open question no longer applies; retire it so a later re-reach of the
+    // threshold (even at the same count) can ask again.
+    if (norm) {
+      const size = hiddenPublisherBooks.get(norm)?.size || 0;
+      if (size < SUGGEST_THRESHOLD && suggestionToast?.norm === norm) {
+        dismissSuggestionToast();
+        suggestionShownCounts.delete(norm);
+      }
+    }
+  }
+
+  // ---------- Hidden-books-per-publisher counting ----------
+
+  // Distinct bookIds hidden per normalised publisher name. Book ids carry the
+  // store prefix, so the same publisher counts across bookstores, and a Set
+  // keeps repeated hide/unhide of one book from overcounting.
+  const hiddenPublisherBooks = new Map(); // normPub -> Set<bookId>
+  const hiddenBookPublisher = new Map(); // bookId -> normPub
+  const publisherDisplayNames = new Map(); // normPub -> name as shown on the page
+  const suggestionShownCounts = new Map(); // normPub -> count already shown at
+  const SUGGEST_THRESHOLD = 3;
+
+  function recordHiddenBookPublisher(bookId, publisher, { silent = false } = {}) {
+    if (!bookId || !publisher) return;
+    const norm = normalise(publisher);
+    if (!norm) return;
+    const display = String(publisher).trim();
+    if (display && !publisherDisplayNames.has(norm)) publisherDisplayNames.set(norm, display);
+
+    const prev = hiddenBookPublisher.get(bookId);
+    if (prev === norm) return; // already counted under this publisher
+    if (prev) {
+      const prevSet = hiddenPublisherBooks.get(prev);
+      if (prevSet) prevSet.delete(bookId);
+    }
+    hiddenBookPublisher.set(bookId, norm);
+    let set = hiddenPublisherBooks.get(norm);
+    if (!set) {
+      set = new Set();
+      hiddenPublisherBooks.set(norm, set);
+    }
+    set.add(bookId);
+    if (!silent) maybeSuggestPublisher(norm);
+  }
+
+  // Returns the normalised publisher the book was counted under, if any.
+  function forgetHiddenBookPublisher(bookId) {
+    if (!bookId) return null;
+    const norm = hiddenBookPublisher.get(bookId);
+    if (!norm) return null;
+    hiddenBookPublisher.delete(bookId);
+    const set = hiddenPublisherBooks.get(norm);
+    if (set) set.delete(bookId);
+    return norm;
+  }
+
+  // Cards without a publisher in their DOM (Ridi Select grids, Millie before
+  // the API lookup answers, ...) hide immediately; the book joins the count
+  // once the async publisher lookup resolves.
+  function trackHiddenBookPublisher(card, bookId) {
+    if (!bookId) return;
+    const cardPub =
+      card?.dataset?.nsbPublisher ||
+      (adapter.getCardPublisher && adapter.getCardPublisher(card)) ||
+      null;
+    if (cardPub) {
+      recordHiddenBookPublisher(bookId, cardPub);
+      return;
+    }
+    const cached = aiCache[bookId]?.publisher;
+    if (cached) {
+      recordHiddenBookPublisher(bookId, cached);
+      return;
+    }
+    if (!adapter.supportsDetailCheck) return;
+    resolvePublisherForCard(card)
+      .then((pub) => {
+        // The book may have been un-hidden while the lookup was in flight.
+        if (pub && settings.hiddenBooks.includes(bookId)) recordHiddenBookPublisher(bookId, pub);
+      })
+      .catch(() => {});
+  }
+
+  // Prime the counters from previously hidden books whose publisher is known
+  // from the detail cache, so the suggestion reflects accumulated hides across
+  // sessions and bookstores without popping a toast on page load (silent).
+  function seedHiddenPublisherCounts() {
+    for (const bookId of settings.hiddenBooks) {
+      const pub = aiCache[bookId]?.publisher;
+      if (pub) recordHiddenBookPublisher(bookId, pub, { silent: true });
+    }
+  }
+
+  function maybeSuggestPublisher(norm) {
+    const set = hiddenPublisherBooks.get(norm);
+    if (!set || set.size < SUGGEST_THRESHOLD) return;
+    const count = set.size;
+    const state = settings.suggestionState?.[norm];
+    if (state?.action === "dontAsk") return;
+    if (state?.action === "dismissed" && count <= (state.count || 0)) return;
+    const shown = suggestionShownCounts.get(norm);
+    if (shown !== undefined && count <= shown) return;
+    suggestionShownCounts.set(norm, count);
+    showSuggestionToast(norm, count);
+  }
+
+  async function persistSuggestionChoice(norm, action, count) {
+    const next = { ...(settings.suggestionState || {}) };
+    next[norm] = action === "dismissed"
+      ? { action, count: count || 0, at: Date.now() }
+      : { action, at: Date.now() };
+    settings.suggestionState = next;
+    try {
+      await chrome.storage.sync.set({ publisherSuggestionState: next });
+    } catch {}
+  }
+
+  // ---------- Toasts (non-blocking, bottom of the viewport) ----------
+
+  const UNDO_TOAST_TTL_MS = 6000;
+  const SUGGEST_TOAST_TTL_MS = 15000;
+  let toastLayer = null;
+  let undoToast = null; // { host, timer, card, bookId }
+  let suggestionToast = null; // { host, timer, norm }
+
+  function ensureToastLayer() {
+    if (toastLayer && toastLayer.isConnected) return toastLayer;
+    toastLayer = document.createElement("div");
+    toastLayer.className = "nsb-toast-layer";
+    toastLayer.style.cssText =
+      "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-direction:column;" +
+      "align-items:center;gap:8px;pointer-events:none;padding:0 12px 16px;";
+    injectToastStyles();
+    (document.body || document.documentElement).appendChild(toastLayer);
+    return toastLayer;
+  }
+
+  // Hover/focus emphasis for the icon button and toasts; inline styles cannot
+  // express pseudo-classes.
+  function injectToastStyles() {
+    if (document.getElementById("nsb-toast-styles")) return;
+    const style = document.createElement("style");
+    style.id = "nsb-toast-styles";
+    style.textContent = `
+      .nsb-hide-icon:hover, .nsb-hide-icon:focus-visible {
+        background: rgba(15, 23, 42, 0.85) !important;
+        transform: scale(1.08);
+      }
+      .nsb-toast { pointer-events: auto; }
+      .nsb-toast-btn:hover { filter: brightness(1.15); }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function mkToastButton(label) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "nsb-toast-btn";
+    b.textContent = label;
+    b.style.cssText =
+      "border:none;border-radius:8px;padding:5px 12px;font-size:12px;line-height:1.4;cursor:pointer;" +
+      "font-family:system-ui,sans-serif;font-weight:600;";
+    b.addEventListener("mousedown", (ev) => ev.stopPropagation());
+    return b;
+  }
+
+  function showUndoToast(card, bookId) {
+    const layer = ensureToastLayer();
+    dismissUndoToast();
+    const host = document.createElement("div");
+    host.className = "nsb-toast nsb-undo-toast";
+    host.setAttribute("role", "status");
+    host.style.cssText =
+      "display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.92);color:#f8fafc;" +
+      "border-radius:10px;padding:9px 10px 9px 16px;font-size:13px;font-family:system-ui,sans-serif;" +
+      "box-shadow:0 6px 20px rgba(0,0,0,.25);";
+    const msg = document.createElement("span");
+    msg.textContent = "이 책을 숨겼습니다";
+    const btn = mkToastButton("실행 취소");
+    btn.style.cssText += "background:rgba(255,255,255,0.16);color:#f8fafc;";
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      undoManualHide();
+    });
+    host.appendChild(msg);
+    host.appendChild(btn);
+    layer.appendChild(host);
+    undoToast = {
+      host,
+      card,
+      bookId,
+      timer: setTimeout(dismissUndoToast, UNDO_TOAST_TTL_MS)
+    };
+  }
+
+  function dismissUndoToast() {
+    if (!undoToast) return;
+    clearTimeout(undoToast.timer);
+    undoToast.host.remove();
+    undoToast = null;
+  }
+
+  function showSuggestionToast(norm, count) {
+    const layer = ensureToastLayer();
+    dismissSuggestionToast();
+    const display = publisherDisplayNames.get(norm) || norm;
+    const host = document.createElement("div");
+    host.className = "nsb-toast nsb-suggest-toast";
+    host.setAttribute("role", "status");
+    host.style.cssText =
+      "display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.92);color:#f8fafc;" +
+      "border-radius:10px;padding:9px 10px 9px 16px;font-size:13px;font-family:system-ui,sans-serif;" +
+      "box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:min(560px,92vw);";
+    const msg = document.createElement("span");
+    msg.textContent = `'${display}' 책을 ${count}권 숨겼습니다. 이 출판사 책을 모두 숨길까요?`;
+
+    const pubBtn = mkToastButton("출판사 숨기기");
+    pubBtn.style.cssText += "background:#f8fafc;color:#1b2a4a;";
+    pubBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dismissSuggestionToast();
+      void blockPublisherName(display);
+    });
+
+    const closeBtn = mkToastButton("닫기");
+    closeBtn.style.cssText += "background:rgba(255,255,255,0.16);color:#f8fafc;";
+    closeBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      void persistSuggestionChoice(norm, "dismissed", count);
+      dismissSuggestionToast();
+    });
+
+    const neverBtn = mkToastButton("이 출판사는 묻지 않기");
+    neverBtn.style.cssText += "background:transparent;color:#cbd5e1;";
+    neverBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      void persistSuggestionChoice(norm, "dontAsk");
+      dismissSuggestionToast();
+    });
+
+    host.appendChild(msg);
+    host.appendChild(pubBtn);
+    host.appendChild(closeBtn);
+    host.appendChild(neverBtn);
+    layer.appendChild(host);
+    suggestionToast = {
+      host,
+      norm,
+      timer: setTimeout(dismissSuggestionToast, SUGGEST_TOAST_TTL_MS)
+    };
+  }
+
+  function dismissSuggestionToast() {
+    if (!suggestionToast) return;
+    clearTimeout(suggestionToast.timer);
+    suggestionToast.host.remove();
+    suggestionToast = null;
   }
 
   // ---------- Detail-page controls ----------
@@ -819,6 +1097,7 @@
     await loadDefaults();
     await loadSettings();
     if (!document.body) return;
+    seedHiddenPublisherCounts();
     if (settings.enabled) {
       scan();
     }

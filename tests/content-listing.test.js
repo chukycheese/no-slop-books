@@ -13,8 +13,8 @@ function gridListingHtml(count = 45) {
   return `<article data-article-value="total"><div class="grid items-start gap-x-12 pb-20">${links}</div></article>`;
 }
 
-test("(a) listing: toolbars per book; hiding one book keeps article and siblings", async () => {
-  const { document } = await boot({ url: LIST_URL, html: gridListingHtml() });
+test("(a) listing: single hide icon per book; hiding one book keeps article and siblings", async () => {
+  const { document, syncStore } = await boot({ url: LIST_URL, html: gridListingHtml() });
   await settle(200);
 
   const anchors = [...document.querySelectorAll("div.grid > a")];
@@ -26,38 +26,68 @@ test("(a) listing: toolbars per book; hiding one book keeps article and siblings
   );
   assert.equal(anchors.filter((a) => a.querySelector(":scope > .nsb-tools")).length, 45, "every book gets its own toolbar");
 
-  // Click "이 책 숨기기" on the first card.
-  const bookBtn = anchors[0].querySelector(".nsb-tools button:nth-child(2)");
-  assert.equal(bookBtn.textContent, "이 책 숨기기");
-  click(bookBtn);
-  await waitFor(() => anchors[0].style.display === "none", 2000, "book hidden");
+  // One compact icon button per card; no publisher text button on listings.
+  const btn = anchors[0].querySelector(".nsb-tools button");
+  assert.equal(anchors[0].querySelectorAll(".nsb-tools button").length, 1, "exactly one toolbar button");
+  assert.equal(btn.className, "nsb-hide-icon");
+  assert.equal(btn.title, "이 책 숨기기", "hover tooltip names the single action");
+  assert.equal(btn.getAttribute("aria-label"), "이 책 숨기기");
+  assert.ok(!anchors[0].textContent.includes("출판사 숨기기"), "no publisher text button on cards");
 
-  assert.equal(anchors[0].style.display, "none", "clicked book is hidden");
+  // Click the icon: the book hides immediately and an undo toast appears.
+  click(btn);
+  await waitFor(() => anchors[0].style.display === "none", 2000, "book hidden");
+  assert.ok(syncStore.hiddenBooks.includes("millie:b0"), "hidden book persisted");
+  await waitFor(() => document.querySelector(".nsb-undo-toast"), 2000, "undo toast");
+  const undoBtn = document.querySelector(".nsb-undo-toast .nsb-toast-btn");
+  assert.equal(undoBtn.textContent, "실행 취소");
+
   const article = document.querySelector("article[data-article-value='total']");
   assert.notEqual(article.style.display, "none", "the whole article must survive");
   const hiddenCount = anchors.filter((a) => a.style.display === "none").length;
   assert.equal(hiddenCount, 1, "exactly one book hidden");
+
+  // Undo restores the card and the persisted state.
+  click(undoBtn);
+  await waitFor(() => anchors[0].style.display !== "none", 2000, "book restored");
+  await waitFor(() => !syncStore.hiddenBooks.includes("millie:b0"), 2000, "hiddenBooks reverted");
+  await waitFor(() => !document.querySelector(".nsb-undo-toast"), 2000, "toast dismissed");
+  assert.equal(anchors.filter((a) => a.style.display === "none").length, 0, "no books hidden after undo");
 });
 
-test("(a) listing: publisher block via detail fetch fallback hides only that book", async () => {
+test("(a) listing: 3 distinct hidden books of one publisher suggest blocking it (HTML detail fallback)", async () => {
   const detailHtml = "<html><body><div>출판사</div><div>칼리오페북스</div></body></html>";
-  const detailHtmlByUrl = { "https://www.millie.co.kr/v4/book/b7": detailHtml };
+  const detailHtmlByUrl = {};
+  for (const id of ["b0", "b1", "b2"]) {
+    detailHtmlByUrl[`https://www.millie.co.kr/v4/book/${id}`] = detailHtml;
+  }
   const { document, syncStore } = await boot({ url: LIST_URL, html: gridListingHtml(), detailHtmlByUrl });
   await settle(200);
 
   const anchors = [...document.querySelectorAll("div.grid > a")];
-  const target = anchors[7];
-  const pubBtn = target.querySelector(".nsb-tools button:nth-child(1)");
-  click(pubBtn);
-  await waitFor(() => target.style.display === "none", 2000, "publisher book hidden");
+  await waitFor(() => anchors.slice(0, 3).every((a) => a.querySelector(":scope > .nsb-tools")), 2000, "toolbars");
 
-  assert.ok(
-    syncStore.publishers.map((p) => p.toLowerCase()).includes("칼리오페북스"),
-    "publisher parsed from fetched detail page is saved"
+  // Hide three different books of the same (API-scraped) publisher.
+  for (const anchor of anchors.slice(0, 3)) {
+    click(anchor.querySelector(".nsb-tools button"));
+    await waitFor(() => anchor.style.display === "none", 2000, "book hidden");
+  }
+
+  await waitFor(() => document.querySelector(".nsb-suggest-toast"), 3000, "suggestion toast");
+  const toast = document.querySelector(".nsb-suggest-toast");
+  assert.match(
+    toast.textContent,
+    /'칼리오페북스' 책을 3권 숨겼습니다\. 이 출판사 책을 모두 숨길까요\?/
   );
-  assert.equal(target.style.display, "none", "the matching book is hidden");
-  const hiddenCount = anchors.filter((a) => a.style.display === "none").length;
-  assert.equal(hiddenCount, 1, "only the matching book is hidden");
+
+  // [출판사 숨기기] blocks the publisher.
+  const pubBtn = [...toast.querySelectorAll("button")].find((b) => b.textContent === "출판사 숨기기");
+  click(pubBtn);
+  await waitFor(() => syncStore.publishers.includes("칼리오페북스"), 2000, "publisher saved");
+  await waitFor(() => !document.querySelector(".nsb-suggest-toast"), 2000, "toast closed");
+
+  const hidden = anchors.filter((a) => a.style.display === "none");
+  assert.equal(hidden.length, 3, "only the three same-publisher books are hidden");
   const article = document.querySelector("article[data-article-value='total']");
   assert.notEqual(article.style.display, "none");
 });
