@@ -302,6 +302,17 @@
         bar.style.alignItems = "flex-end";
         bar.style.gap = "3px";
         bar.dataset.nsbNarrow = "1";
+      } else if (adapter.getToolbarPlacement) {
+        // Adapter-specific placement: e.g. Kyobo wide list rows keep their own
+        // 관심 등록/찜하기/장바구니 buttons in the top-right corner, so the
+        // toolbar moves to the empty bottom-right corner instead.
+        const placement = adapter.getToolbarPlacement(card);
+        if (placement) {
+          bar.dataset.nsbPlacement = "1";
+          for (const [prop, value] of Object.entries(placement)) {
+            bar.style.setProperty(prop, value);
+          }
+        }
       }
 
       const pubBtn = mkBtn("출판사 숨기기", "이 출판사의 책을 모두 숨깁니다");
@@ -709,6 +720,8 @@
     const currentBookId = getDetailBookId();
     const isBodyCard = (card) => {
       if (detailPanel?.host && (card === detailPanel.host || card.contains(detailPanel.host))) return true;
+      // Adapter hook (e.g. Kyobo: /detail/ links, not just /book/).
+      if (adapter.isBodyCard && adapter.isBodyCard(card, currentBookId)) return true;
       if (!currentBookId) return false;
       for (const a of card.querySelectorAll("a[href*='/book/']")) {
         if (adapter.getBookId(a.getAttribute("href")) === currentBookId) return true;
