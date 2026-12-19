@@ -13,6 +13,9 @@
   ];
 
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  // chrome.storage.sync caps one item at ~8KB; keep the newest 300 book ids
+  // so the hiddenBooks entry stays well inside it (FIFO).
+  const MAX_HIDDEN_BOOKS = 300;
   const MAX_CONCURRENT = 5;
   // Snappy background lookups so a newly blocked publisher clears the page fast.
   const FETCH_STAGGER_MS = 60;
@@ -85,12 +88,18 @@
     return blockedList.includes(normPub);
   }
 
+  // Whole-token match: the name must be surrounded by separators (start,
+  // end, whitespace, or punctuation), so e.g. "스마트북" does not falsely
+  // match "스마트북스" and author "김영" does not match "김영한".
+  function matchesWholeTokenInText(text, name) {
+    if (!name) return false;
+    const re = new RegExp(`(?:^|[\\s|,·•/\\[\\]()<>:：])${escapeRegExp(name)}(?:$|[\\s|,·•/\\[\\]()<>:：])`);
+    return re.test(text);
+  }
+
   function matchesPublisherInText(cardText, blockedList) {
     for (const pub of blockedList) {
-      if (!pub) continue;
-      // Match whole token boundaries so e.g. "스마트북" does not falsely match "스마트북스"
-      const re = new RegExp(`(?:^|[\\s|,·•/\\[\\]()<>:：])${escapeRegExp(pub)}(?:$|[\\s|,·•/\\[\\]()<>:：])`);
-      if (re.test(cardText)) return true;
+      if (matchesWholeTokenInText(cardText, pub)) return true;
     }
     return false;
   }
@@ -140,7 +149,24 @@
       };
       const local = await chrome.storage.local.get({ aiCache: {} });
       aiCache = local.aiCache || {};
+      pruneExpiredAiCache();
     } catch {}
+  }
+
+  // TTL was only used as a freshness check, so expired entries piled up
+  // forever; drop them on load and persist the smaller cache.
+  function pruneExpiredAiCache() {
+    const now = Date.now();
+    let pruned = false;
+    for (const id of Object.keys(aiCache)) {
+      const entry = aiCache[id];
+      const ts = entry?.checkedAt || entry?.ts;
+      if (!ts || now - ts >= CACHE_TTL_MS) {
+        delete aiCache[id];
+        pruned = true;
+      }
+    }
+    if (pruned) void saveCache();
   }
 
   async function saveCache() {
@@ -545,13 +571,36 @@
     }
   }
 
+  // A failed sync write must not be silent: record it so the popup can show
+  // a visible warning (the quota error itself is invisible on the page).
+  let syncWriteFailed = false;
+
+  async function recordSyncWriteFailure() {
+    syncWriteFailed = true;
+    try {
+      await chrome.storage.local.set({ syncWriteFailedAt: Date.now() });
+    } catch {}
+  }
+
+  async function clearSyncWriteFailure() {
+    syncWriteFailed = false;
+    try {
+      await chrome.storage.local.remove("syncWriteFailedAt");
+    } catch {}
+  }
+
   async function hideBook(card) {
     const bookId = getCardBookId(card);
     if (bookId && !settings.hiddenBooks.includes(bookId)) {
-      settings.hiddenBooks = [...settings.hiddenBooks, bookId];
+      // Newest 300 survive (FIFO): the sync item quota would otherwise make
+      // every further hide fail silently.
+      settings.hiddenBooks = [...settings.hiddenBooks, bookId].slice(-MAX_HIDDEN_BOOKS);
       try {
         await chrome.storage.sync.set({ hiddenBooks: settings.hiddenBooks });
-      } catch {}
+        if (syncWriteFailed) await clearSyncWriteFailure();
+      } catch {
+        await recordSyncWriteFailure();
+      }
     }
     hideCard(card, "manual");
   }
@@ -579,7 +628,13 @@
     const norm = forgetHiddenBookPublisher(bookId);
     // Only lift a hide we own: a card swept by a publisher/keyword rule keeps
     // its own state (a later scan re-applies it anyway).
-    if (card && card.dataset.nsbHidden === "manual") unhideCard(card);
+    if (card && card.dataset.nsbHidden === "manual") {
+      unhideCard(card);
+      // Re-evaluate now: if the card still matches a publisher or keyword
+      // rule, it must be re-hidden in the same batch instead of flashing
+      // visible until the MutationObserver scan (350ms) re-applies the rule.
+      processCard(card, effectivePublishers());
+    }
     // If the undo drops the publisher below the suggestion threshold, the
     // open question no longer applies; retire it so a later re-reach of the
     // threshold (even at the same count) can ask again.
@@ -677,6 +732,9 @@
   function maybeSuggestPublisher(norm) {
     const set = hiddenPublisherBooks.get(norm);
     if (!set || set.size < SUGGEST_THRESHOLD) return;
+    // Already blocked (default list, detail page, earlier suggestion):
+    // hiding its books is expected behaviour, don't ask again.
+    if (matchesPublisherExact(norm, effectivePublishers())) return;
     const count = set.size;
     const state = settings.suggestionState?.[norm];
     if (state?.action === "dontAsk") return;
@@ -1048,10 +1106,11 @@
       }
     }
 
-    // 4. Keyword / author match on card text
+    // 4. Keyword (substring) / author (whole-token) match on card text
     const text = normalise(card.textContent || "");
-    const hit = [...settings.keywords, ...settings.authors].find((t) => t && text.includes(t));
-    if (hit) {
+    const keywordHit = settings.keywords.find((t) => t && text.includes(t));
+    const authorHit = settings.authors.find((a) => a && matchesWholeTokenInText(text, a));
+    if (keywordHit || authorHit) {
       hideCard(card, "keyword");
       return;
     }
