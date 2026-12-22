@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — NoSlopBooks
 
-> Last Updated: 2026-12-19
+> Last Updated: 2026-12-22
 
 ## Store Listing
 
@@ -97,7 +97,7 @@ Korean (ko) — with English (`en`) localization included.
 
 | Permission | Type | Justification |
 |------------|------|---------------|
-| `storage` | permissions | Stores the user's filter preferences (enable toggle, hide/dim mode, custom keywords/authors/publishers, hidden book IDs, and allowed-default overrides) across sessions (`chrome.storage.sync`) and caches book AI-disclosure check results locally (`chrome.storage.local`, key `aiCache`) so that each book is checked at most once every 7 days. It also records the time of a failed `chrome.storage.sync` write (local key `syncWriteFailedAt`) so the popup can warn when storage limits are hit. These cache entries stay in the browser until the extension is removed or the browser's extension data is cleared; they are never transmitted off-device. |
+| `storage` | permissions | Stores the user's filter preferences (enable toggle, hide/dim mode, custom keywords/authors/publishers, hidden book IDs, and allowed-default overrides) across sessions (`chrome.storage.sync`) and caches book AI-disclosure check results locally (`chrome.storage.local`, key `aiCache`) so that each book is checked at most once every 7 days. Also stores per-site filtering counters and the last visited bookstore (`chrome.storage.local`, key `counts`) and hidden book metadata (title, site, timestamp; `chrome.storage.local`, key `hiddenBookMeta`) for the popup's hidden book list. It also records the time of a failed `chrome.storage.sync` write (local key `syncWriteFailedAt`) so the popup can warn when storage limits are hit. These cache entries stay in the browser until the extension is removed or the browser's extension data is cleared; they are never transmitted off-device. |
 | `*://*.millie.co.kr/*` | host_permissions | Needed to detect book cards on Millie search/list pages, inject per-card Hide buttons, and fetch Millie book detail pages on the same origin to read the official "제작 방식: AI 생성" disclosure label (which is not shown on search result cards). |
 | `*://*.kyobobook.co.kr/*` | host_permissions | Needed to detect book cards across `search.kyobobook.co.kr`, `product.kyobobook.co.kr`, and `ebook-product.kyobobook.co.kr`, extract publisher names from cards, inject per-card Hide buttons, and fetch Kyobo product detail pages to check official AI production disclosures (e.g., "AI(생성형) 활용 제작 도서"). |
 | `*://*.ridibooks.com/*` | host_permissions | Needed to detect book cards on `ridibooks.com` and `select.ridibooks.com`, read visible publisher names on cards for instant publisher filtering, and inject per-card Hide buttons. |

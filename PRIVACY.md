@@ -15,8 +15,9 @@
 ### 2. 브라우저 내 저장 데이터
 사용자가 직접 설정한 값과 확장 프로그램이 계산한 값만 브라우저 내부 저장소에 보관됩니다.
 - **설정 및 차단 목록(`chrome.storage.sync`)**: 필터 사용 여부(`enabled`), 숨김/흐리게 모드(`mode`), 도서 상세 페이지 확인 활성화 여부(`detailCheck`), 사용자 지정 키워드·저자·출판사 목록(`keywords`·`authors`·`publishers`), 직접 숨긴 도서 ID(`hiddenBooks`, 최근 300개까지 보관), 기본 차단 출판사 중 허용한 항목(`disabledDefaultPublishers`). Chrome 동기화가 활성화된 경우 사용자의 Google 계정을 통해 본인 기기 간에만 동기화됩니다.
+- **숨긴 도서 메타데이터(`chrome.storage.local` / `hiddenBookMeta`)**: 사용자가 직접 숨긴 도서의 제목과 서점 식별자(`site`), 숨긴 시각(`ts`)을 도서 ID별로 저장합니다. `hiddenBooks`에 남아 있는 도서만 유지하며(확장 프로그램 로드 시 자동 정리), `chrome.storage.sync`의 8KB/아이템 할당량을 피하기 위해 로컬 저장소에 둡니다. 외부로 전송되지 않습니다.
 - **로컬 판별 캐시(`chrome.storage.local` / `aiCache`)**: 상세 페이지에서 확인한 AI 제작 표시 여부와 출판사명을 도서 ID별로 저장하며, 항목마다 확인 시각이 함께 기록됩니다. 확인한 지 7일이 지난 도서는 다음에 목록에 나타날 때 다시 확인하며, 확인한 지 7일이 지난 캐시 항목은 확장 프로그램이 자동으로 삭제합니다. 나머지 항목은 확장 프로그램을 삭제하거나 브라우저의 확장 프로그램 데이터를 지울 때까지 유지됩니다. 외부로 전송되지 않습니다.
-- **필터링 통계(`chrome.storage.local` / `counts`)**: 마지막으로 방문한 서점의 식별자(`site`: `kyobo`, `millie`, `ridi`, `aladin`, `yes24` 중 하나), 사유별로 숨긴 카드 수(`ai`·`publisher`·`keyword`·`manual`, 합계 `total`), 통계 갱신 시각(`updatedAt`). 팝업에 숫자로 보여 주기 위한 값으로, 어떤 책을 보았는지 같은 개별 열람 기록은 담지 않습니다.
+- **필터링 통계(`chrome.storage.local` / `counts`)**: 서점별 통계(`bySite[site]`: `ai`·`publisher`·`keyword`·`manual`, 합계 `total`, 갱신 시각 `updatedAt`), 마지막으로 방문한 서점(`lastSite`), 그리고 하위 호환을 위한 평탄화 필드(`ai`, `publisher`, `keyword`, `manual`, `total`, `site`, `updatedAt`). 팝업에 숫자로 보여 주기 위한 값으로, 어떤 책을 보았는지 같은 개별 열람 기록은 담지 않습니다.
 - **저장 실패 표시(`chrome.storage.local` / `syncWriteFailedAt`)**: 동기화 저장소 쓰기가 실패했음을 팝업 경고로 알리기 위한 시각값으로, 도서 정보는 담지 않으며 다음 성공한 저장에서 삭제됩니다.
 
 ### 3. 권한 사용 목적
@@ -51,8 +52,9 @@
 ### 2. Data Stored in Your Browser
 Only values you set yourself and values the extension computes are stored in your browser.
 - **Preferences & Blocklists (`chrome.storage.sync`)**: Filter toggle (`enabled`), hide/dim mode (`mode`), detail-page check toggle (`detailCheck`), custom keywords/authors/publishers (`keywords`, `authors`, `publishers`), manually hidden book IDs (`hiddenBooks`, the newest 300 are kept), and allowed-default publisher overrides (`disabledDefaultPublishers`). When Chrome Sync is enabled in your browser, these preferences sync only across your own devices via your Google Account.
+- **Hidden Book Metadata (`chrome.storage.local`, key `hiddenBookMeta`)**: Stores the title, bookstore identifier (`site`), and timestamp (`ts`) for each manually hidden book, keyed by book ID. Only entries whose ID is still in `hiddenBooks` are kept (pruned on load). Kept in local storage to avoid the 8KB-per-item quota of `chrome.storage.sync`. Never transmitted anywhere.
 - **Local Verification Cache (`chrome.storage.local`, key `aiCache`)**: Stores, per book ID, whether the detail page showed an official AI-production disclosure and what publisher name it showed, each with the time it was checked. A book is re-checked only after 7 days have passed since its entry was written; cache entries older than 7 days are deleted automatically, and the remaining entries stay stored until you remove the extension or clear its extension data. Never transmitted anywhere.
-- **Filtering Counters (`chrome.storage.local`, key `counts`)**: The identifier of the last bookstore you visited (`site`: one of `kyobo`, `millie`, `ridi`, `aladin`, `yes24`), the number of cards hidden by reason (`ai`, `publisher`, `keyword`, `manual`, and the `total`), and the time the counters were last updated (`updatedAt`). These exist only to display numbers in the popup and contain no per-book browsing record.
+- **Filtering Counters (`chrome.storage.local`, key `counts`)**: Per-site counters in `bySite[site]` (`ai`, `publisher`, `keyword`, `manual`, `total`, `updatedAt`), the last visited bookstore (`lastSite`), and flat fields for backward compatibility (`ai`, `publisher`, `keyword`, `manual`, `total`, `site`, `updatedAt`). These exist only to display numbers in the popup and contain no per-book browsing record.
 - **Write-failure flag (`chrome.storage.local`, key `syncWriteFailedAt`)**: a timestamp recorded when a `chrome.storage.sync` write fails so the popup can show a visible warning. It contains no book data and is deleted on the next successful save.
 
 ### 3. Permissions Usage
