@@ -30,12 +30,48 @@ function renderRemovableList(el, emptyEl, items, onRemove) {
 }
 
 async function refreshCounts() {
-  const local = await chrome.storage.local.get({ counts: {} });
-  const c = local.counts || {};
-  $("c-ai").textContent = c.ai || 0;
-  $("c-publisher").textContent = c.publisher || 0;
-  $("c-keyword").textContent = c.keyword || 0;
-  $("c-manual").textContent = c.manual || 0;
+  const local = await chrome.storage.local.get({ counts: { bySite: {} } });
+  const counts = local.counts || { bySite: {} };
+  const bySite = counts.bySite || {};
+
+  // Current tab's site (fallback to flat fields for backward compatibility)
+  const site = counts.lastSite || counts.site || "unknown";
+  const siteCounts = bySite[site] || counts; // backward compat with flat fields
+
+  $("c-ai").textContent = siteCounts.ai || 0;
+  $("c-publisher").textContent = siteCounts.publisher || 0;
+  $("c-keyword").textContent = siteCounts.keyword || 0;
+  $("c-manual").textContent = siteCounts.manual || 0;
+
+  // Render per-site breakdown in details
+  const listEl = $("countsSiteList");
+  listEl.innerHTML = "";
+  for (const [siteKey, sc] of Object.entries(bySite).sort((a, b) => a[0].localeCompare(b[0]))) {
+    const total = sc.total || (sc.ai || 0) + (sc.publisher || 0) + (sc.keyword || 0) + (sc.manual || 0);
+    const row = document.createElement("div");
+    row.style.display = "contents"; // grid children
+    row.innerHTML = `
+      <span><span class="site-badge-inline" style="background:#E2E8F0;color:var(--navy);">${escapeHtml(siteKey)}</span>${escapeHtml(siteKey)}</span>
+      <span>${total} (AI ${sc.ai || 0}, 출판사 ${sc.publisher || 0}, 키워드 ${sc.keyword || 0}, 직접 ${sc.manual || 0})</span>
+    `;
+    listEl.appendChild(row);
+  }
+  // Show/hide details based on whether there are multiple sites
+  const detailsEl = $("countsSiteDetails");
+  if (Object.keys(bySite).length > 1) {
+    detailsEl.style.display = "block";
+  } else {
+    detailsEl.style.display = "none";
+  }
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
 async function refreshDefaults() {
@@ -95,12 +131,63 @@ async function refreshLists() {
     await refreshLists();
   });
 
-  renderRemovableList($("hiddenBooks"), $("noHidden"), items.hiddenBooks || [], async (id) => {
-    const cur = await chrome.storage.sync.get({ hiddenBooks: [] });
-    const next = (cur.hiddenBooks || []).filter((b) => b !== id);
-    await chrome.storage.sync.set({ hiddenBooks: next });
-    await refreshLists();
-  });
+  // Load hiddenBookMeta from local storage for titles and site info
+  const local = await chrome.storage.local.get({ hiddenBookMeta: {} });
+  const meta = local.hiddenBookMeta || {};
+
+  const hiddenBooks = items.hiddenBooks || [];
+  const listEl = $("hiddenBooks");
+  const emptyEl = $("noHidden");
+  listEl.innerHTML = "";
+  emptyEl.style.display = hiddenBooks.length ? "none" : "block";
+
+  for (const id of hiddenBooks) {
+    const m = meta[id] || {};
+    const title = m.title || id;
+    const site = m.site || "알 수 없음";
+
+    const li = document.createElement("li");
+    li.style.display = "flex";
+    li.style.alignItems = "center";
+    li.style.gap = "8px";
+
+    const metaDiv = document.createElement("div");
+    metaDiv.className = "book-meta";
+    metaDiv.style.flex = "1";
+    metaDiv.style.minWidth = "0";
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "book-title";
+    titleSpan.textContent = title;
+    titleSpan.title = title; // tooltip for full title
+
+    const siteBadge = document.createElement("span");
+    siteBadge.className = "site-badge";
+    siteBadge.textContent = site;
+
+    metaDiv.appendChild(titleSpan);
+    metaDiv.appendChild(siteBadge);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mini unhide";
+    btn.textContent = "숨김 해제";
+    btn.addEventListener("click", async () => {
+      const cur = await chrome.storage.sync.get({ hiddenBooks: [] });
+      const next = (cur.hiddenBooks || []).filter((b) => b !== id);
+      await chrome.storage.sync.set({ hiddenBooks: next });
+      // Also clean up meta (optional, will be pruned on next load)
+      const localMeta = await chrome.storage.local.get({ hiddenBookMeta: {} });
+      const m2 = localMeta.hiddenBookMeta || {};
+      delete m2[id];
+      await chrome.storage.local.set({ hiddenBookMeta: m2 });
+      await refreshLists();
+    });
+
+    li.appendChild(metaDiv);
+    li.appendChild(btn);
+    listEl.appendChild(li);
+  }
 }
 
 function renderVersion() {
@@ -164,7 +251,7 @@ $("save").addEventListener("click", async () => {
 
 $("reset").addEventListener("click", async () => {
   await chrome.storage.local.set({
-    counts: { ai: 0, publisher: 0, keyword: 0, manual: 0, total: 0 }
+    counts: { bySite: {}, lastSite: "unknown", ai: 0, publisher: 0, keyword: 0, manual: 0, total: 0, site: "unknown", updatedAt: Date.now() }
   });
   await refreshCounts();
 });
@@ -176,6 +263,7 @@ $("exportList").addEventListener("click", async () => {
     authors: [],
     disabledDefaultPublishers: []
   });
+  const local = await chrome.storage.local.get({ hiddenBookMeta: {} });
   const data = {
     app: "no-slop-books",
     version: chrome.runtime.getManifest().version,
@@ -183,7 +271,8 @@ $("exportList").addEventListener("click", async () => {
     publishers: items.publishers || [],
     hiddenBooks: items.hiddenBooks || [],
     authors: items.authors || [],
-    disabledDefaultPublishers: items.disabledDefaultPublishers || []
+    disabledDefaultPublishers: items.disabledDefaultPublishers || [],
+    hiddenBookMeta: local.hiddenBookMeta || {}
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -208,7 +297,10 @@ $("importFile").addEventListener("change", (ev) => {
       const allowedDefaults = Array.isArray(data.disabledDefaultPublishers)
         ? data.disabledDefaultPublishers.map(normalise).filter(Boolean)
         : [];
-      if (!pubs.length && !books.length && !authors.length && !allowedDefaults.length) {
+      // Optional: hiddenBookMeta (stored in local, merged on import)
+      const meta = data.hiddenBookMeta && typeof data.hiddenBookMeta === "object" ? data.hiddenBookMeta : {};
+
+      if (!pubs.length && !books.length && !authors.length && !allowedDefaults.length && !Object.keys(meta).length) {
         $("importMsg").textContent = "가져올 항목이 없습니다. NoSlopBooks 차단 목록 파일인지 확인하세요.";
         return;
       }
@@ -222,6 +314,12 @@ $("importFile").addEventListener("change", (ev) => {
         authors: merge(cur.authors, authors),
         disabledDefaultPublishers: merge(cur.disabledDefaultPublishers, allowedDefaults)
       });
+      // Merge hiddenBookMeta into local storage
+      if (Object.keys(meta).length) {
+        const curLocal = await chrome.storage.local.get({ hiddenBookMeta: {} });
+        const mergedMeta = { ...curLocal.hiddenBookMeta, ...meta };
+        await chrome.storage.local.set({ hiddenBookMeta: mergedMeta });
+      }
       $("importMsg").textContent = `가져오기 완료: 출판사 ${pubs.length}개, 숨긴 책 ${books.length}개, 저자 ${authors.length}개, 허용한 기본 출판사 ${allowedDefaults.length}개가 병합되었습니다.`;
       await refreshLists();
     } catch {
