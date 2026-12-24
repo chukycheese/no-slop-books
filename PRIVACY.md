@@ -1,6 +1,8 @@
 # Privacy Policy for NoSlopBooks
 
 > Last Updated: 2026-12-19
+>
+> 공개 페이지 / Hosted at: <https://noslopbooks.chukycheese.dev/privacy.html> (GitHub Pages, `docs/` + `docs/CNAME` custom domain)
 
 ## 한국어 개인정보처리방침
 

@@ -122,7 +122,7 @@ Korean (ko) — with English (`en`) localization included.
 ## Privacy Policy
 
 **Privacy Policy URL** [REQUIRED]
-`https://chukycheese.github.io/no-slop-books/privacy.html` (source included at `docs/privacy.html` and `PRIVACY.md`)
+`https://noslopbooks.chukycheese.dev/privacy.html` (source included at `docs/privacy.html` and `PRIVACY.md`; served by GitHub Pages from `docs/` via the custom domain pinned in `docs/CNAME`)
 
 ## Distribution
 
@@ -191,7 +191,7 @@ Korean (ko) — with English (`en`) localization included.
 ## Submission Checklist & Review Prep
 
 1. **Developer Registration**: Pay the one-time $5 Chrome Web Store developer registration fee under your Google account in the Chrome Web Store Developer Dashboard.
-2. **Host Privacy Policy**: Push this repository to GitHub and enable GitHub Pages on `docs/` so `https://chukycheese.github.io/no-slop-books/privacy.html` returns HTTP 200 before submitting.
+2. **Host Privacy Policy**: Push this repository to GitHub, enable GitHub Pages on `docs/` (Settings → Pages → Source: `main` / `docs`), and add the Cloudflare DNS CNAME record `noslopbooks.chukycheese.dev` → `chukycheese.github.io` (the committed `docs/CNAME` pins the custom domain; also set it under Settings → Pages → Custom domain and enable HTTPS). Confirm `https://noslopbooks.chukycheese.dev/privacy.html` returns HTTP 200 before submitting.
 3. **Developer Contact**: Enter the publisher name and contact email only in the Chrome Web Store Developer Dashboard Account tab (use the address registered on the developer account). The public repository and the privacy policy name no personal name or personal email and list GitHub Issues (`https://github.com/chukycheese/no-slop-books/issues`) as the contact channel.
 4. **Build Clean ZIP**: Run `bash scripts/package-extension.sh` to produce `dist/no-slop-books-v1.1.0.zip` (contains only `extension/` contents, no dev files or `CHROMEWEBSTORE.md`).
 5. **Upload & Fill Dashboard**:
