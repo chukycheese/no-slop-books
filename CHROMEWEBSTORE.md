@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — NoSlopBooks
 
-> Last Updated: 2026-12-22
+> Last Updated: 2026-12-24
 
 ## Store Listing
 
@@ -142,8 +142,51 @@ Korean (ko) — with English (`en`) localization included.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 1.0.0 | 2026-12-13 | Initial Chrome Web Store release: renamed to NoSlopBooks, Draft 1 icon set, 5-bookstore adapters (Millie, Kyobo, Ridi, Aladin, YES24), fast-path publisher blocking, removed `tabs` permission, verified default publisher list with per-item override, optional Buy Me a Coffee footer link. | Draft |
-| 1.1.0 | 2026-12-19 | Single per-card hide icon with undo toast (replaces the two card buttons); publisher blocking via detail page and suggestion toast; popup shows version from the manifest; import merges allowed-default publishers; hidden-book list capped at the newest 300 with a visible popup warning when a sync write fails; expired detail-cache entries pruned; author matching uses word boundaries. | Draft |
+| 1.0.0 | 2026-12-13 | Initial Chrome Web Store release: renamed to NoSlopBooks, Draft 1 icon set, 5-bookstore adapters (Millie, Kyobo, Ridi, Aladin, YES24), fast-path publisher blocking, removed `tabs` permission, verified default publisher list with per-item override, optional Buy Me a Coffee footer link. | Superseded |
+| 1.1.0 | 2026-12-19 | Single per-card hide icon with undo toast (replaces the two card buttons); publisher blocking via detail page and suggestion toast; 4-store adapter polish (Millie, Aladin, Ridi Select, Kyobo); popup shows version from the manifest; import merges allowed-default publishers; hidden-book list capped at the newest 300 with a visible popup warning when a sync write fails; expired detail-cache entries pruned; author matching uses word boundaries; CWS API v2 release workflow. | Under Review |
+| Unreleased (next patch) | TBD | Hidden book titles and bookstore labels with per-book unhide in popup; 6-second undo toast after blocking a publisher; flicker-free settings rescan; per-bookstore popup hide counts across tabs; Kyobo duplicate-card hide icon preservation; toast button single-line wrap and host-CSS protection. | On `main` |
+
+## What's New / 출시 노트 (Store Copy-Paste)
+
+> Ready to copy into the Chrome Web Store Developer Dashboard (release notes / listing update). Each block is kept under 500 characters in plain user-facing language.
+
+### v1.1.0 (Current Review Submission)
+
+**Korean (`ko`)**
+```text
+• 도서 카드 우측 상단의 눈 아이콘 하나로 책을 바로 숨기고, 하단 알림에서 '실행 취소'할 수 있습니다.
+• 같은 출판사 책을 3권 숨기면 해당 출판사 전체 숨기기를 제안합니다.
+• 밀리의서재·교보문고·알라딘·리디셀렉트의 도서 카드 인식과 레이아웃 호환성을 개선했습니다.
+• 저자명 일치 정확도를 높이고, 숨긴 책 목록(최근 300권)과 동기화 저장 안내를 보완했습니다.
+```
+
+**English (`en`)**
+```text
+• Hide any book with a single eye icon on its card and bring it back with the Undo toast.
+• Automatically suggests blocking a publisher after you hide 3 of its books.
+• Improved book card detection and page layout compatibility on Millie, Kyobo, Aladin, and Ridi Select.
+• Refined author matching accuracy, capped synced hidden books at the latest 300, and added a popup warning if sync storage is full.
+```
+
+### Upcoming Patch (`[Unreleased]` on `main`)
+
+**Korean (`ko`)**
+```text
+• 팝업의 '직접 숨긴 책' 목록에 책 제목과 서점명이 표시되며, 개별 책 바로 복원 기능을 추가했습니다.
+• 출판사를 차단한 뒤에도 6초간 '되돌리기' 알림으로 즉시 취소할 수 있습니다.
+• 설정이나 차단 목록을 바꿀 때 화면이 깜빡이지 않도록 개선했습니다.
+• 여러 서점 탭을 동시에 열어도 팝업의 숨김 통계가 서로 덮어쓰이지 않습니다.
+• 교보문고 홈·베스트셀러 중복 도서 카드의 숨김 아이콘 표시와 하단 알림 버튼 줄바꿈 현상을 수정했습니다.
+```
+
+**English (`en`)**
+```text
+• The popup's hidden books list now shows book titles and bookstore labels with one-click unhide.
+• Added a 6-second Undo toast right after blocking a publisher.
+• Eliminated card flicker when changing filter modes or updating blocklists.
+• Fixed popup hide counts overwriting each other across multiple open bookstore tabs.
+• Fixed missing hide icons on duplicate Kyobo bestseller cards and prevented toast buttons from wrapping onto multiple lines.
+```
 
 ## Submission Checklist & Review Prep
 
