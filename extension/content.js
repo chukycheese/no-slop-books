@@ -907,15 +907,19 @@
     toastLayer = document.createElement("div");
     toastLayer.className = "nsb-toast-layer";
     toastLayer.style.cssText =
-      "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-direction:column;" +
-      "align-items:center;gap:8px;pointer-events:none;padding:0 12px 16px;";
+      "box-sizing:border-box;position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;" +
+      "flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 12px 16px;";
     injectToastStyles();
     (document.body || document.documentElement).appendChild(toastLayer);
     return toastLayer;
   }
 
-  // Hover/focus emphasis for the icon button and toasts; inline styles cannot
-  // express pseudo-classes.
+  const TOAST_FONT_FAMILY =
+    'system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+
+  // Hover/focus emphasis for the icon button and toasts, plus defensive rules
+  // against host-site CSS resets/overrides (e.g. button width, white-space,
+  // word-break, box-sizing, letter-spacing).
   function injectToastStyles() {
     if (document.getElementById("nsb-toast-styles")) return;
     const style = document.createElement("style");
@@ -925,45 +929,124 @@
         background: rgba(15, 23, 42, 0.85) !important;
         transform: scale(1.08);
       }
-      .nsb-toast { pointer-events: auto; }
+      .nsb-toast-layer {
+        box-sizing: border-box !important;
+      }
+      .nsb-toast {
+        pointer-events: auto;
+        box-sizing: border-box !important;
+        font-family: ${TOAST_FONT_FAMILY} !important;
+        font-size: 13px !important;
+        line-height: 1.45 !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+        text-align: start !important;
+      }
+      .nsb-toast-msg {
+        box-sizing: border-box !important;
+        min-width: 0 !important;
+        word-break: normal !important;
+        overflow-wrap: anywhere !important;
+        line-height: 1.45 !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+        text-align: start !important;
+      }
+      .nsb-toast-actions {
+        box-sizing: border-box !important;
+      }
+      .nsb-toast-layer .nsb-toast-btn {
+        box-sizing: border-box !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 6px 12px !important;
+        font-family: ${TOAST_FONT_FAMILY} !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        line-height: 1.4 !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+        white-space: nowrap !important;
+        word-break: keep-all !important;
+        overflow-wrap: normal !important;
+        text-align: center !important;
+      }
       .nsb-toast-btn:hover { filter: brightness(1.15); }
+      .nsb-toast-btn:focus-visible {
+        outline: 2px solid #93c5fd !important;
+        outline-offset: 2px !important;
+      }
     `;
     document.head.appendChild(style);
   }
 
-  function mkToastButton(label) {
+  function mkToastButton(label, variantStyle = "") {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "nsb-toast-btn";
     b.textContent = label;
     b.style.cssText =
-      "border:none;border-radius:8px;padding:5px 12px;font-size:12px;line-height:1.4;cursor:pointer;" +
-      "font-family:system-ui,sans-serif;font-weight:600;";
+      "box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;" +
+      "flex:0 0 auto;width:auto;min-width:0;max-width:none;height:auto;min-height:0;max-height:none;" +
+      "margin:0;border:none;border-radius:8px;padding:6px 12px;font-size:12px;line-height:1.4;" +
+      `cursor:pointer;font-family:${TOAST_FONT_FAMILY};font-weight:600;letter-spacing:normal;` +
+      "text-transform:none;text-align:center;vertical-align:middle;white-space:nowrap;" +
+      "word-break:keep-all;overflow-wrap:normal;appearance:none;-webkit-appearance:none;" +
+      variantStyle;
     b.addEventListener("mousedown", (ev) => ev.stopPropagation());
     return b;
+  }
+
+  function createToastElements(variantClass, messageText, buttons) {
+    const host = document.createElement("div");
+    host.className = `nsb-toast ${variantClass}`;
+    host.setAttribute("role", "status");
+    host.style.cssText =
+      "box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;" +
+      "background:rgba(15,23,42,0.92);color:#f8fafc;border-radius:10px;padding:10px 12px 10px 16px;" +
+      `font-size:13px;line-height:1.45;font-family:${TOAST_FONT_FAMILY};text-align:start;` +
+      "box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:min(760px,100%);width:auto;";
+
+    const msg = document.createElement("span");
+    msg.className = "nsb-toast-msg";
+    msg.textContent = messageText;
+    msg.style.cssText =
+      "box-sizing:border-box;display:block;flex:1 1 auto;min-width:0;max-width:100%;" +
+      "line-height:1.45;word-break:normal;overflow-wrap:anywhere;text-align:start;";
+
+    const actions = document.createElement("div");
+    actions.className = "nsb-toast-actions";
+    actions.style.cssText =
+      "box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:6px;" +
+      "flex:0 0 auto;margin-inline-start:auto;max-width:100%;";
+
+    for (const b of buttons) {
+      actions.appendChild(b);
+    }
+    host.appendChild(msg);
+    host.appendChild(actions);
+    return host;
   }
 
   function showUndoToast(card, bookId) {
     const layer = ensureToastLayer();
     dismissUndoToast();
-    const host = document.createElement("div");
-    host.className = "nsb-toast nsb-undo-toast";
-    host.setAttribute("role", "status");
-    host.style.cssText =
-      "display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.92);color:#f8fafc;" +
-      "border-radius:10px;padding:9px 10px 9px 16px;font-size:13px;font-family:system-ui,sans-serif;" +
-      "box-shadow:0 6px 20px rgba(0,0,0,.25);";
-    const msg = document.createElement("span");
-    msg.textContent = "이 책을 숨겼습니다";
-    const btn = mkToastButton("실행 취소");
-    btn.style.cssText += "background:rgba(255,255,255,0.16);color:#f8fafc;";
+    const btn = mkToastButton("실행 취소", "background:rgba(255,255,255,0.16);color:#f8fafc;");
     btn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       undoManualHide();
     });
-    host.appendChild(msg);
-    host.appendChild(btn);
+    const host = createToastElements("nsb-undo-toast", "이 책을 숨겼습니다", [btn]);
     layer.appendChild(host);
     undoToast = {
       host,
@@ -984,18 +1067,8 @@
     const layer = ensureToastLayer();
     dismissSuggestionToast();
     const display = publisherDisplayNames.get(norm) || norm;
-    const host = document.createElement("div");
-    host.className = "nsb-toast nsb-suggest-toast";
-    host.setAttribute("role", "status");
-    host.style.cssText =
-      "display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.92);color:#f8fafc;" +
-      "border-radius:10px;padding:9px 10px 9px 16px;font-size:13px;font-family:system-ui,sans-serif;" +
-      "box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:min(560px,92vw);";
-    const msg = document.createElement("span");
-    msg.textContent = `'${display}' 책을 ${count}권 숨겼습니다. 이 출판사 책을 모두 숨길까요?`;
 
-    const pubBtn = mkToastButton("출판사 숨기기");
-    pubBtn.style.cssText += "background:#f8fafc;color:#1b2a4a;";
+    const pubBtn = mkToastButton("출판사 숨기기", "background:#f8fafc;color:#1b2a4a;");
     pubBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -1005,8 +1078,7 @@
       });
     });
 
-    const closeBtn = mkToastButton("닫기");
-    closeBtn.style.cssText += "background:rgba(255,255,255,0.16);color:#f8fafc;";
+    const closeBtn = mkToastButton("닫기", "background:rgba(255,255,255,0.16);color:#f8fafc;");
     closeBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -1014,8 +1086,7 @@
       dismissSuggestionToast();
     });
 
-    const neverBtn = mkToastButton("이 출판사는 묻지 않기");
-    neverBtn.style.cssText += "background:transparent;color:#cbd5e1;";
+    const neverBtn = mkToastButton("이 출판사는 묻지 않기", "background:transparent;color:#cbd5e1;");
     neverBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -1023,10 +1094,11 @@
       dismissSuggestionToast();
     });
 
-    host.appendChild(msg);
-    host.appendChild(pubBtn);
-    host.appendChild(closeBtn);
-    host.appendChild(neverBtn);
+    const host = createToastElements(
+      "nsb-suggest-toast",
+      `'${display}' 책을 ${count}권 숨겼습니다. 이 출판사 책을 모두 숨길까요?`,
+      [pubBtn, closeBtn, neverBtn]
+    );
     layer.appendChild(host);
     suggestionToast = {
       host,
@@ -1048,24 +1120,17 @@
   function showPublisherUndoToast(publisherName, previousPublishers) {
     const layer = ensureToastLayer();
     dismissPublisherUndoToast();
-    const host = document.createElement("div");
-    host.className = "nsb-toast nsb-publisher-undo-toast";
-    host.setAttribute("role", "status");
-    host.style.cssText =
-      "display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.92);color:#f8fafc;" +
-      "border-radius:10px;padding:9px 10px 9px 16px;font-size:13px;font-family:system-ui,sans-serif;" +
-      "box-shadow:0 6px 20px rgba(0,0,0,.25);";
-    const msg = document.createElement("span");
-    msg.textContent = `'${publisherName}' 출판사를 숨겼습니다`;
-    const btn = mkToastButton("되돌리기");
-    btn.style.cssText += "background:rgba(255,255,255,0.16);color:#f8fafc;";
+    const btn = mkToastButton("되돌리기", "background:rgba(255,255,255,0.16);color:#f8fafc;");
     btn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       void undoPublisherBlock(previousPublishers);
     });
-    host.appendChild(msg);
-    host.appendChild(btn);
+    const host = createToastElements(
+      "nsb-publisher-undo-toast",
+      `'${publisherName}' 출판사를 숨겼습니다`,
+      [btn]
+    );
     layer.appendChild(host);
     publisherUndoToast = {
       host,
