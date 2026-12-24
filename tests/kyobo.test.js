@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
-const { readExt, boot, settle, waitFor } = require("./helpers");
+const { readExt, boot, settle, waitFor, click } = require("./helpers");
 
 function loadKyobo(html, { pathname = "/", host = "www.kyobobook.co.kr" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
@@ -461,4 +461,151 @@ test("(qa) detail page boots .nsb-detail-tools inside #publisher-info (no legacy
   assert.match(panel.querySelector("span").textContent, /출판사: 일레븐/);
   const slide = document.querySelector(".recommend .swiper-slide");
   await waitFor(() => slide.querySelector(":scope > .nsb-tools"), 2000, "recommend slide still gets a toolbar");
+});
+
+// ---------------------------------------------------------------------------
+// Regression: duplicate books across homepage carousel + bestseller 5-col grid
+// ---------------------------------------------------------------------------
+
+function homeBestsellerGridHtml() {
+  const carouselBooks = [
+    ["S000222178916", "흔한남매 24"],
+    ["S000000620195", "싯다르타"],
+    ["S000221505184", "가호"],
+    ["S000220308313", "세네카, 오늘을 빼앗기고 있는 당신에게"],
+    ["S000001632467", "모순"]
+  ];
+  const bestsellerTop10 = [
+    ["S000222094716", "처음 만나는 국립중앙박물관 선사·고대관"],
+    ["S000221565159", "서늘한 대화"],
+    ["S000222178916", "흔한남매 24"],
+    ["S000000620195", "싯다르타"],
+    ["S000221505184", "가호"],
+    ["S000220308313", "세네카, 오늘을 빼앗기고 있는 당신에게"],
+    ["S000221875921", "공부의 종말"],
+    ["S000220923380", "나는 당신이 빈틈없이 행복했으면 좋겠습니다"],
+    ["S000001632467", "모순"],
+    ["S000220636999", "마음의 어휘력"]
+  ];
+
+  const slides = carouselBooks.map(([id, title]) => `
+    <div class="swiper-slide group !w-[180px]">
+      <a href="https://product.kyobobook.co.kr/detail/${id}" aria-hidden="true" tabindex="-1">
+        <img src="${COVER}" alt="${title}">
+      </a>
+      <a href="https://product.kyobobook.co.kr/detail/${id}" class="fz-16 mt-4 line-clamp-2 font-medium">${title}</a>
+    </div>`).join("");
+
+  const gridCards = bestsellerTop10.map(([id, title], idx) => `
+    <div class="group w-[180px] overflow-hidden bg-gray-100" data-test-rank="${idx + 1}">
+      <div class="relative overflow-hidden">
+        <div class="flex justify-center">
+          <a href="https://product.kyobobook.co.kr/detail/${id}" class="prod_link relative block overflow-hidden border border-gray-300 w-[180px] max-h-[260px]" aria-hidden="true" tabindex="-1">
+            <div><img src="${COVER}" alt="${title}"></div>
+          </a>
+        </div>
+      </div>
+      <div class="pt-4">
+        <div class="flex w-full flex-wrap justify-between gap-2"><span>${idx + 1}</span><span>-</span></div>
+        <a href="https://product.kyobobook.co.kr/detail/${id}" class="prod_link line-clamp-2 font-medium text-black fz-16 mt-2">${title}</a>
+      </div>
+    </div>`).join("");
+
+  return `
+    <section class="flex-corner">
+      <div class="swiper-wrapper">${slides}</div>
+    </section>
+    <section class="bestseller">
+      <div class="flex-start flex flex-wrap items-start justify-start gap-x-6 gap-y-10">${gridCards}</div>
+    </section>
+    <section class="text-only-ranking">
+      <ol><li class="flex items-center gap-2"><a href="https://product.kyobobook.co.kr/detail/S000222094716">텍스트 랭킹</a></li></ol>
+    </section>`;
+}
+
+test("(kyobo) bestseller grid cards keep hide icons even when books appear in earlier homepage sections", async () => {
+  const { document, syncStore } = await boot({
+    url: "https://www.kyobobook.co.kr/",
+    html: homeBestsellerGridHtml(),
+    adapters: ["adapters/kyobo.js"]
+  });
+  await settle(200);
+
+  const gridCards = [...document.querySelectorAll(".bestseller [data-test-rank]")];
+  assert.equal(gridCards.length, 10);
+  await waitFor(
+    () => gridCards.every((c) => c.querySelector(":scope > .nsb-tools > .nsb-hide-icon")),
+    2000,
+    "all 10 bestseller grid cards receive hide icon"
+  );
+
+  const slides = [...document.querySelectorAll(".flex-corner .swiper-slide")];
+  assert.equal(slides.filter((s) => s.querySelector(":scope > .nsb-tools > .nsb-hide-icon")).length, 5, "earlier carousel slides also keep their hide icons");
+
+  // Text-only ranking row remains excluded.
+  const textRanking = document.querySelector(".text-only-ranking li");
+  assert.equal(textRanking.querySelector(".nsb-tools"), null, "cover-less text ranking stays excluded");
+
+  // Hiding a duplicated book from the bestseller grid hides both copies, and undo restores both.
+  const rank4Card = gridCards[3]; // 싯다르타 (also in .flex-corner)
+  const matchingSlide = slides[1];
+  click(rank4Card.querySelector(".nsb-hide-icon"));
+  await waitFor(
+    () => rank4Card.style.display === "none" && matchingSlide.style.display === "none",
+    2000,
+    "hiding book hides both copies on the page"
+  );
+  assert.ok(syncStore.hiddenBooks.includes("kyobo:S000000620195"));
+
+  const undoBtn = document.querySelector(".nsb-undo-toast .nsb-toast-btn");
+  assert.ok(undoBtn, "undo toast visible");
+  click(undoBtn);
+  await waitFor(
+    () => rank4Card.style.display !== "none" && matchingSlide.style.display !== "none",
+    2000,
+    "undo restores both copies"
+  );
+});
+
+test("(kyobo) detail check hides all duplicate cards on the page for an AI book", async () => {
+  const { document } = await boot({
+    url: "https://www.kyobobook.co.kr/",
+    html: homeBestsellerGridHtml(),
+    detailHtmlByUrl: {
+      "https://product.kyobobook.co.kr/detail/S000000620195":
+        "<html><body><main><div>AI 활용 여부</div><div>예</div></main></body></html>"
+    },
+    adapters: ["adapters/kyobo.js"]
+  });
+  const gridCard = document.querySelector('.bestseller [data-test-rank="4"]');
+  const slide = document.querySelectorAll(".flex-corner .swiper-slide")[1];
+  await waitFor(
+    () => gridCard.style.display === "none" && slide.style.display === "none",
+    2000,
+    "detail check hides both duplicate cards"
+  );
+});
+
+test("(kyobo) long li.prod_item does not produce nested duplicate cards, and direct anchor cards work", () => {
+  const w = loadKyobo(
+    `<ul>
+       <li class="prod_item">
+         <div class="prod_area">
+           <a class="prod_info" href="https://product.kyobobook.co.kr/detail/S000200000099"><img src="${COVER}" alt="표지"></a>
+           <a class="prod_link" href="https://product.kyobobook.co.kr/detail/S000200000099">아주 긴 설명이 있는 검색 카드</a>
+           <p>${"설명 ".repeat(1300)}</p>
+         </div>
+       </li>
+     </ul>
+     <div class="direct-grid">
+       <a href="/detail/S000200000100"><img src="${COVER}" alt="표지"><span>직접 앵커 카드 제목</span></a>
+       <a href="/detail/S000200000101"><img src="${COVER}" alt="표지"><span>두 번째 직접 앵커 카드</span></a>
+     </div>`,
+    { host: "search.kyobobook.co.kr", pathname: "/search" }
+  );
+  const cards = w.adapter.findCards(w.document);
+  assert.equal(cards.length, 3, "1 li.prod_item + 2 direct anchor cards, no nested .prod_area");
+  assert.equal(cards[0].tagName, "LI");
+  assert.equal(cards[1].tagName, "A");
+  assert.equal(w.adapter.getBookLink(cards[1]), "/detail/S000200000100");
 });

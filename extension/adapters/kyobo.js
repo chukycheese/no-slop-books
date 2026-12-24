@@ -79,7 +79,8 @@
   // A book card must carry a title-ish book link (text or a label), so a
   // pure-image promo banner whose one link points at /detail/ never qualifies.
   function hasTitleishBookLink(node, anchorHost) {
-    for (const a of node.querySelectorAll("a[href]")) {
+    const anchors = node.tagName === "A" ? [node] : node.querySelectorAll("a[href]");
+    for (const a of anchors) {
       if (!isProductHref(a.getAttribute("href"), anchorHost)) continue;
       const label =
         (a.textContent || "").trim() ||
@@ -88,6 +89,14 @@
       if (label) return true;
     }
     return false;
+  }
+
+  function firstProductAnchor(card, anchorHost) {
+    if (isProductAnchor(card, anchorHost)) return card;
+    for (const a of card.querySelectorAll("a[href]")) {
+      if (isProductHref(a.getAttribute("href"), anchorHost)) return a;
+    }
+    return null;
   }
 
   // Visual card units: the slide/list-item shell itself is the card, so the
@@ -153,15 +162,30 @@
     findCards(root) {
       const scope = root || document;
       const anchorHost = currentHost();
-      const byBookId = new Map();
+      const cards = new Set();
 
+      // Deduplicate by card element (not bookId): a book shown in an earlier
+      // carousel/corner and again in the bestseller grid must keep its own
+      // card and hide icon in every section, while preventing nested overlap
+      // within a single card.
       const addCard = (card) => {
         if (!card || card.closest("header, nav, footer")) return;
-        const link = [...card.querySelectorAll("a[href]")].find((a) => isProductHref(a.getAttribute("href"), anchorHost));
+        if (cards.has(card)) return;
+        const link = firstProductAnchor(card, anchorHost);
         if (!link) return;
-        const id = anchorBookId(link) || card.dataset?.nsbBookId;
-        if (!id || byBookId.has(id)) return;
-        byBookId.set(id, card);
+        const id = anchorBookId(link, anchorHost) || card.dataset?.nsbBookId;
+        if (!id) return;
+        for (let p = card.parentElement; p; p = p.parentElement) {
+          if (cards.has(p)) return;
+          if (p === scope) break;
+        }
+        for (const existing of cards) {
+          if (card.contains(existing)) {
+            if (existing.matches?.("li.prod_item")) return;
+            cards.delete(existing);
+          }
+        }
+        cards.add(card);
       };
 
       // 1. Semantic list rows (search results, legacy listings): one row per
@@ -180,10 +204,11 @@
         addCard(validateStructuralCard(climbToSingleBookContainer(a, anchorHost), anchorHost));
       }
 
-      return [...byBookId.values()];
+      return [...cards];
     },
 
     getBookLink(card) {
+      if (isProductAnchor(card)) return card.getAttribute("href");
       const candidates = card.querySelectorAll(DETAIL_LINK_SELECTOR);
       for (const a of candidates) {
         const href = a.getAttribute("href");
@@ -241,6 +266,7 @@
     // must never get hide toolbars (content.js consults this on detail pages).
     isBodyCard(card, currentBookId) {
       if (!currentBookId || !card) return false;
+      if (isProductAnchor(card) && this.getBookId(card.getAttribute("href")) === currentBookId) return true;
       return [...card.querySelectorAll("a[href]")].some(
         (a) => this.getBookId(a.getAttribute("href")) === currentBookId
       );

@@ -572,9 +572,24 @@
     return result;
   }
 
+  function cardsWithBookId(bookId) {
+    if (!bookId) return [];
+    const matches = [];
+    for (const el of document.querySelectorAll("[data-nsb-book-id]")) {
+      if (el.dataset.nsbBookId === bookId) matches.push(el);
+    }
+    return matches;
+  }
+
   async function checkDetail(card, bookId) {
     const result = await fetchDetailResult(card, bookId);
-    if (result) applyDetailResult(card, result);
+    if (!result) return;
+    applyDetailResult(card, result);
+    for (const sibling of cardsWithBookId(bookId)) {
+      if (sibling !== card && !sibling.dataset.nsbHidden) {
+        applyDetailResult(sibling, result);
+      }
+    }
   }
 
   function applyDetailResult(card, result) {
@@ -718,6 +733,9 @@
       await saveHiddenBookMeta();
     }
     hideCard(card, "manual");
+    for (const sibling of cardsWithBookId(bookId)) {
+      if (sibling !== card) hideCard(sibling, "manual");
+    }
   }
 
   // Icon-button hide flow: hide immediately, count the book under its
@@ -743,12 +761,17 @@
     const norm = forgetHiddenBookPublisher(bookId);
     // Only lift a hide we own: a card swept by a publisher/keyword rule keeps
     // its own state (a later scan re-applies it anyway).
-    if (card && card.dataset.nsbHidden === "manual") {
-      unhideCard(card);
-      // Re-evaluate now: if the card still matches a publisher or keyword
-      // rule, it must be re-hidden in the same batch instead of flashing
-      // visible until the MutationObserver scan (350ms) re-applies the rule.
-      processCard(card, effectivePublishers());
+    const effPubs = effectivePublishers();
+    const targets = new Set(cardsWithBookId(bookId));
+    if (card) targets.add(card);
+    for (const target of targets) {
+      if (target.dataset.nsbHidden === "manual") {
+        unhideCard(target);
+        // Re-evaluate now: if the card still matches a publisher or keyword
+        // rule, it must be re-hidden in the same batch instead of flashing
+        // visible until the MutationObserver scan (350ms) re-applies the rule.
+        processCard(target, effPubs);
+      }
     }
     // If the undo drops the publisher below the suggestion threshold, the
     // open question no longer applies; retire it so a later re-reach of the
