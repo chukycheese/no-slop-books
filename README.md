@@ -42,6 +42,7 @@ data/
 ├── publisher-audit.json
 └── README.md
 docs/
+├── CNAME
 └── privacy.html
 store-assets/
 scripts/
@@ -63,7 +64,7 @@ chmod +x scripts/package-extension.sh
 bash scripts/package-extension.sh
 ```
 
-`dist/no-slop-books-v1.1.0.zip`이 생성됩니다. 스토어 등록 문구·권한 사유·체크리스트는 [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md), 개인정보처리방침은 [PRIVACY.md](PRIVACY.md) 및 [docs/privacy.html](docs/privacy.html)을 참고하세요.
+`dist/no-slop-books-v1.1.0.zip`이 생성됩니다. 스토어 등록 문구·권한 사유·체크리스트는 [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md), 개인정보처리방침은 [PRIVACY.md](PRIVACY.md) 및 [docs/privacy.html](docs/privacy.html)을 참고하세요. 공개 개인정보처리방침 페이지는 GitHub Pages 커스텀 도메인인 <https://noslopbooks.chukycheese.dev/privacy.html> 에서 서비스됩니다.
 
 ## 후원 (선택)
 
